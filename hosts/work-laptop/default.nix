@@ -77,12 +77,50 @@ in
 
     # Personal GitLab-workflow Claude skills, usable in any work repo. Linked
     # per skill so ~/.claude/skills (claude.ai-synced skills) stays writable.
-    home.file = lib.genAttrs' [ "fix-pipeline" "fix-mr-comments" "split-branch" ] (
+    home.file = lib.genAttrs' [ "fix-pipeline" "fix-mr-comments" "split-branch" "ticket" ] (
       name:
       lib.nameValuePair ".claude/skills/${name}/SKILL.md" {
         source = ./claude-skills/${name}/SKILL.md;
       }
     );
+
+    # `t DEV-1234`: start a background Claude agent on a Jira ticket in its own
+    # worktree (ticket skill). Needs the LIS repo's local `wt` worktree hooks.
+    # Reuses the ticket's branch if one exists, else starts with the bare key
+    # (the skill renames it to KEY/<slug> once it has read the ticket).
+    programs.fish.functions.t = ''
+      if test (count $argv) -ne 1; or not string match -qr '^[A-Z][A-Z0-9]+-[0-9]+$' -- $argv[1]
+          echo "usage: t <JIRA-KEY>   e.g. t DEV-1234"
+          return 1
+      end
+      set -l key $argv[1]
+      set -l common (git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+      or begin
+          echo "t: run this inside the LIS repo"
+          return 1
+      end
+      set -l root (path dirname $common)
+
+      # A worktree for this ticket already exists: don't create a second one.
+      set -l existing (git -C $root worktree list | string match -r "^\S+(?=\s+\S+\s+\[$key(?:/[^\]]*)?\]\$)")
+      if test -n "$existing"
+          echo "t: $key already has a worktree: $existing[1]"
+          echo "   find its agent with 'claude agents', or continue there with: cd $existing[1]; and claude -c"
+          return 1
+      end
+
+      git -C $root fetch --quiet origin
+      set -l branch (git -C $root for-each-ref --format='%(refname:lstrip=2)' "refs/heads/$key/*" "refs/heads/$key")
+      test -n "$branch"; or set branch (git -C $root for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/$key/*" "refs/remotes/origin/$key")
+      if test (count $branch) -gt 1
+          echo "t: several branches for $key, start the one you want with: claude -w <branch> --bg \"/ticket $key\""
+          printf '   %s\n' $branch
+          return 1
+      end
+      test -n "$branch"; or set branch $key
+
+      env -C $root claude -w $branch --bg "/ticket $key"
+    '';
 
     # Every commit on this machine, personal repos included, uses the work address.
     local.git.email = "daniel.mauderer@medicalvalues.de";

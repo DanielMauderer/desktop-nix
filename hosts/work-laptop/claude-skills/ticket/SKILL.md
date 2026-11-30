@@ -1,0 +1,271 @@
+---
+name: ticket
+description: Work a Jira ticket end-to-end in the laboratory-information-system (LIS) repo - read the issue via the Atlassian MCP, name the branch, read the engineering handbook and the code, write a plan and wait for approval, then implement, test, check, push and open a draft GitLab MR. Runs inside a per-ticket `wt` worktree, usually started in the background by the fish function `t DEV-1234`. Use whenever the user says `/ticket DEV-1234`, "work on DEV-1234", "pick up this ticket", "implement DEV-1234", or pastes a Jira key/link and wants it done in LIS. Also use to resume a ticket in an existing ticket worktree ("continue the ticket", "plan approved, go"). Not for reviewing MRs (code-review), fixing review comments (fix-mr-comments), fixing CI (fix-pipeline) or splitting a branch (split-branch).
+---
+
+# Work a Jira ticket in LIS
+
+You take one Jira ticket from "To Do" to a draft merge request, in a git worktree
+of its own, while the user works on other things. LIS is a regulated medical
+product: correctness, traceability and never losing lab data matter more than
+speed. The user reviews your plan before you write code and reviews the MR after;
+everything in between should be work they can trust without redoing it.
+
+The flow is: **check the worktree → read the ticket → name the branch → read the
+rules and the code → plan → STOP for approval → implement → verify → push + draft
+MR → report.**
+
+## 0. Where you are
+
+The user starts this skill with `t DEV-1234`, which runs
+`claude -w <branch> --bg "/ticket DEV-1234"` from the main checkout. A
+WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) has already set up:
+
+- this worktree under `<main>/.claude/worktrees/<slug>`, branched off `origin/main`
+  (or the ticket's existing branch),
+- its own `node_modules` and a `.env` that is main's `.env` except for the
+  databases: own dev DBs (`lis-<slug>`, `device-gateway-<slug>`) and own test DB
+  prefixes, so tests here never touch other worktrees,
+- the shared Nix devShell via direnv. Node, npm, psql and the `check`/`fmt`/
+  `lint`/`typecheck` tools exist only in it, so run commands as
+  `direnv exec . <cmd>` unless your shell already has it loaded.
+
+Find the main checkout with
+`dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`.
+
+**Check first:** `.env` contains a line starting with `# wt: copied from`. If it
+doesn't, you're not in a `wt` worktree (e.g. someone ran `/ticket` in the main
+checkout). Stop and tell the user to start the ticket with `t <KEY>`. Working in
+the main checkout would share its database and branch with the user.
+
+**The rules of this environment** (each one exists because breaking it hits
+another agent or the user):
+
+- Don't start servers (`backend:dev`, `worker:dev`, `frontend:serve`) or touch
+  docker/podman. RabbitMQ, Redis and the ports are shared by all worktrees, so a
+  worker started here would consume other worktrees' jobs.
+- Don't run `wt db-ensure` or `npm run seed`. Seeding publishes real AMQP events
+  on the shared broker, and you don't need dev data: tests build their own DBs,
+  and migrations are generated from the snapshot file (see step 5).
+- Don't `cd` into the main checkout or other worktrees, and don't use `git stash`
+  (the stash is shared by all worktrees). Use a WIP commit if you have to set
+  work aside.
+- Don't spawn subagents with `isolation: "worktree"`. That runs the hook again: a
+  full `npm ci` and a new branch off `origin/main` that can't see your changes.
+  Plain subagents (e.g. Explore) in this worktree are fine.
+- Don't run `npm install <pkg>` unless the approved plan adds a dependency; it
+  changes `package-lock.json` for the MR.
+
+## 1. Read the ticket
+
+Use the Atlassian MCP: `getAccessibleAtlassianResources` for the cloud id, then
+`getJiraIssue` for the key. Read the summary, description, issue type, status,
+acceptance criteria, comments (requirements often get refined there), sub-tasks,
+parent/epic and linked issues. Skim linked issues and the epic enough to know how
+this ticket fits; don't work them. Attachments and screenshots in the description
+can carry the actual requirement, so look at them when they're referenced.
+
+If the MCP prints a notice about a deprecated endpoint, pass it on to the user
+once, in your report.
+
+If the ticket is too vague to plan (no clear expected behaviour), say so in the
+plan as an open question instead of inventing requirements.
+
+## 2. Name the branch
+
+The branch must be `<KEY>/<slug>`: the key, a slash, then a short English
+kebab-case summary of the ticket (translate German titles), at most ~40
+characters, e.g. `DEV-5776/change-disabled-background`.
+
+- If the current branch already starts with `<KEY>/`, keep it: it's a resumed
+  ticket.
+- If the current branch is the bare key (fresh start from `t`) and has no
+  upstream (`git rev-parse --abbrev-ref @{u}` fails), rename it:
+  `git branch -m <KEY>/<slug>`. Renaming is safe: the worktree's DB names are
+  stored in `.env`, not derived from the branch.
+- If it already has an upstream, don't rename it; mention it in the report.
+
+## 3. Read the rules and the code
+
+Read these in full before planning, not only the parts that look relevant. The
+review bot checks MRs against exactly these, and rules often matter where you
+wouldn't expect them.
+
+1. `CLAUDE.md` and every file in `.claude/rules/`.
+2. The engineering handbook, `origin/main` only. It's a sibling of the **main
+   checkout**, not of this worktree:
+   `H="$(dirname "$MAIN")/handbook"` where `$MAIN` is the main checkout. Don't
+   check out, pull or stash in it; read it through git:
+   ```bash
+   git -C "$H" fetch origin main
+   git -C "$H" ls-tree -r --name-only origin/main
+   git -C "$H" show origin/main:README.md
+   ```
+   Read `README.md`, every Markdown page in `ls-tree` (new pages may not be linked
+   yet), `examples/README.md`, and the example module that matches what you'll
+   build. If the fetch fails, use the last fetched `origin/main` and say so.
+3. The code the ticket touches: the feature module, its tests, the entities, the
+   contracts in `lis-contracts/`, the frontend pages. Use Explore subagents for
+   broad searches if that helps. The handbook wins over nearby legacy code: when
+   existing code contradicts it, follow the handbook for the parts you change.
+
+## 4. Plan, then stop
+
+Write the plan to `.cache/ticket/<KEY>-plan.md`. `.cache/` is git-ignored, so the
+file survives the session for resuming and doesn't dirty the worktree (a dirty
+worktree blocks `wt rm`). Then show the plan in your reply. Structure:
+
+```markdown
+# <KEY>: <summary>
+
+## Understanding
+What the ticket asks, in your words, and what "done" looks like (acceptance criteria).
+
+## Open questions
+Anything about clinical or lab behaviour, data handling or requirements you'd
+otherwise have to guess. Ask, don't assume - in LIS a wrong guess can corrupt lab
+data. Say what you'd do by default if there's an obvious default.
+
+## Approach
+Per layer (contracts → persistence → service → protocol → frontend), following the
+handbook's concepts and naming. Name the files you'll add or change.
+
+## Database
+Entity changes? Then a new migration (never edit a merged one). Data migration of
+existing rows? How existing lab data is kept intact.
+
+## Tests
+What gets tested on which level (testing.md: business logic on the service, protocol
+tests only for what the protocol adds, factories for entities).
+
+## Size and slicing
+Rough estimate of added lines (excluding package-lock.json and YAML). Over ~1000,
+propose slices (contracts first, refactoring first, or behind a feature flag) and say
+that this run implements part 1 only.
+
+## How to test (draft)
+Step-by-step for a human running the app, as it will appear in the MR.
+
+## Risks
+Data safety (losing/duplicating/reordering lab data, orders, results), non-idempotent
+retries (BullMQ, RabbitMQ), contract compatibility for adapters.
+```
+
+Then **stop and end your turn**. The user approves in this session (`claude
+attach`), possibly with changes or answers to your questions. Don't edit source
+files before that. Exploring and reading are fine; writing code before the plan
+is approved wastes work if the approach changes, and the user chose this
+checkpoint on purpose.
+
+When the user answers, update the plan file, then continue. If their answers
+change the approach a lot, show the revised plan and stop again.
+
+## 5. Implement
+
+- Follow the plan and the handbook. If you need to deviate from a **should**,
+  note why (it goes into the MR). Don't deviate from a **must**; stop and ask.
+- Commit in logical steps, with messages in the repo's style: a gitmoji, the key,
+  a short summary, e.g. `✨ DEV-1234 order-module: lock orders after release`,
+  `🐛 DEV-1234 fix …`, `♻️ DEV-1234 …`. Look at `git log origin/main` for more.
+- After editing source files, run `npm run format` and `npx oxlint --fix`
+  (post-change-cleanup rule), and fix what remains.
+- **Migrations**: run `npm run database:generate-migration` (gateway:
+  `device-gateway:generate-migration`) with the snapshot name pinned, so that the
+  tracked snapshot is updated exactly as when a developer generates it against a
+  DB named `lis`:
+  ```bash
+  MIKRO_ORM_MIGRATIONS_SNAPSHOT_NAME=.snapshot-lis direnv exec . npm run database:generate-migration
+  MIKRO_ORM_MIGRATIONS_SNAPSHOT_NAME=.snapshot-device-gateway direnv exec . npm run device-gateway:generate-migration
+  ```
+  Without the pin, MikroORM writes `.snapshot-<this worktree's DB>.json`
+  (ignored locally) and the committed `.snapshot-lis.json` goes stale for
+  everyone. Afterwards `git status` must show the tracked snapshot as modified
+  next to the new migration file. If it doesn't, stop and report it rather than
+  committing a migration without its snapshot. Review the generated SQL: it's
+  generated, not necessarily right (renames show up as drop + add, which loses
+  data).
+
+## 6. Verify
+
+Run these and fix failures caused by your change:
+
+- `direnv exec . check`: typos, oxlint, prettier, typecheck and eslint in parallel.
+  If `typos` fails only on files you didn't touch, that's pre-existing; say so,
+  don't fix unrelated files.
+- `direnv exec . npx vitest run <the spec files you added or touched, plus the
+  specs of the modules you changed>`. Run the whole suite if the change is
+  cross-cutting. A teardown `ECONNREFUSED` on port 9855 means the gateway
+  Postgres is down: report it, don't try to fix infrastructure.
+- When entities changed, check the migrations with the same snapshot pin as in
+  step 5. Without it, MikroORM compares against this worktree's empty dev DB and
+  always reports "Changes detected":
+  ```bash
+  MIKRO_ORM_MIGRATIONS_SNAPSHOT_NAME=.snapshot-lis direnv exec . npm run database:check-migration
+  ```
+  The gateway has no check script. Its pinned `device-gateway:generate-migration`
+  saying "No changes required" is the check.
+- Read your own diff (`git diff origin/main...HEAD`) against the handbook and the
+  rules, like the review bot will: layers, naming, repository rules, test
+  structure, no `.env`/secrets, no edited merged migration, contracts compatible.
+  Fix what you find.
+
+## 7. Push and open a draft MR
+
+After the plan was approved and step 6 is green, push and open the MR without
+asking again. The user allowed this and will review the draft.
+
+```bash
+git push -u origin HEAD
+ME=$(glab api user | jq -r .username)
+glab mr create --draft --target-branch main \
+  --title "<gitmoji> <KEY>: <summary>" \
+  --description "$(cat .cache/ticket/<KEY>-mr.md)" \
+  --assignee "$ME" --reviewer "$ME" --remove-source-branch --yes
+```
+
+Never use `--no-verify` or skip push hooks. The MR description (write it to
+`.cache/ticket/<KEY>-mr.md` first), in English like the team's recent MRs:
+
+```markdown
+[<KEY>](https://medicalvalues.atlassian.net/browse/<KEY>) · <why: bug/feature, who is affected>
+<"Part 1 of N: …" when sliced>
+
+## What changed
+
+- <short summary per module/component>
+- <what reviewers can skip: generated migration, snapshot, moved code>
+
+## How to test
+
+1. <steps a human follows in the running app, with the expected result>
+
+## Notes
+
+- Not tested in the running app by the agent (agents don't start servers);
+  please run "How to test" before marking it ready.
+- <handbook deviations and why, open questions, follow-ups>
+```
+
+The handbook says the author must test locally and CI must be green before review
+is requested. That's why the MR stays a draft and you never mark it ready or
+request reviews from others.
+
+## 8. Report
+
+End with a short report: the MR link, the branch, what was done, what the user
+still has to do (run "How to test" in the app, check CI, mark ready), any rule you
+knowingly didn't follow and why, and anything surprising (pre-existing failures,
+infra down, MCP notices). Update `.cache/ticket/<KEY>-plan.md` with a "Status"
+line so a later session can see where things stand.
+
+Remind the user how to clean up once the MR is merged: `wt rm <slug>` (it refuses
+while there is unpushed or uncommitted work), then `claude rm <session id>`.
+`claude rm` alone keeps hook-managed worktrees on purpose.
+
+## Resuming
+
+If invoked in a worktree where work already exists, find out where you are
+before doing anything: `.cache/ticket/<KEY>-plan.md`, `git log origin/main..HEAD`,
+`git status`, and `glab mr list --source-branch "$(git branch --show-current)"`.
+Continue from the right step. An existing plan without an approval in this
+conversation still needs the user's OK before you write code.
