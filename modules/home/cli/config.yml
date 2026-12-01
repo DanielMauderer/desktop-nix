@@ -43,6 +43,14 @@ gui:
   border: "rounded" # one of 'single' | 'double' | 'rounded' | 'hidden'
   statusPanelView: allBranchesLog
   fileTreeSortOrder: foldersFirst
+  # Worktrees take the branches slot (first tab = shown by default); branches
+  # can't be hidden, so they stay one tab away (`]`).
+  sidePanels:
+    - [status]
+    - [files, submodules]
+    - [worktrees, branches, remotes, tags]
+    - [commits, reflog]
+    - [stash]
 git:
   diffRenderers:
     - colorArg: always
