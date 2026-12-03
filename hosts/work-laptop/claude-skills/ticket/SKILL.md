@@ -1,6 +1,6 @@
 ---
 name: ticket
-description: Work a Jira ticket end-to-end in the laboratory-information-system (LIS) repo - read the issue via the Atlassian MCP, name the branch, read the engineering handbook and the code, write a plan and wait for approval, then implement, test, check, push and open a draft GitLab MR. Runs inside a per-ticket `wt` worktree, usually started in the background by the fish function `t DEV-1234`. Use whenever the user says `/ticket DEV-1234`, "work on DEV-1234", "pick up this ticket", "implement DEV-1234", or pastes a Jira key/link and wants it done in LIS. Also use to resume a ticket in an existing ticket worktree ("continue the ticket", "plan approved, go"). Not for reviewing MRs (code-review), fixing review comments (fix-mr-comments), fixing CI (fix-pipeline) or splitting a branch (split-branch).
+description: Work a Jira ticket end-to-end in the laboratory-information-system (LIS) repo - read the issue via the Atlassian MCP, name the branch, read the engineering handbook and the code, write a plan and wait for approval, then implement, test, check, push and open a draft GitLab MR. Runs inside a per-ticket `wt` worktree, usually started in the background by the fish function `t start DEV-1234`. Use whenever the user says `/ticket DEV-1234`, "work on DEV-1234", "pick up this ticket", "implement DEV-1234", or pastes a Jira key/link and wants it done in LIS. Also use to resume a ticket in an existing ticket worktree ("continue the ticket", "plan approved, go"). Not for reviewing MRs (code-review), fixing review comments (fix-mr-comments), fixing CI (fix-pipeline) or splitting a branch (split-branch).
 ---
 
 # Work a Jira ticket in LIS
@@ -12,14 +12,15 @@ speed. The user reviews your plan before you write code and reviews the MR after
 everything in between should be work they can trust without redoing it.
 
 The flow is: **check the worktree → read the ticket → name the branch → read the
-rules and the code → plan → STOP for approval → implement → verify → push + draft
+rules and the code → plan → critique → STOP for approval → implement →
+verify + code-review → push + draft
 MR → report.**
 
 ## 0. Where you are
 
-The user starts this skill with `t DEV-1234`, which runs
+The user starts this skill with `t start DEV-1234` (or `t DEV-1234`), which runs
 `claude -w <branch> --bg --model fable --effort max "/ticket DEV-1234"` from
-the main checkout (`t -m <model> -e <effort> KEY` overrides both). A
+the main checkout (`t start -m <model> -e <effort> KEY` overrides both). A
 WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) has already set up:
 
 - this worktree under `<main>/.claude/worktrees/<slug>`, branched off `origin/main`
@@ -36,7 +37,7 @@ Find the main checkout with
 
 **Check first:** `.env` contains a line starting with `# wt: copied from`. If it
 doesn't, you're not in a `wt` worktree (e.g. someone ran `/ticket` in the main
-checkout). Stop and tell the user to start the ticket with `t <KEY>`. Working in
+checkout). Stop and tell the user to start the ticket with `t start <KEY>`. Working in
 the main checkout would share its database and branch with the user.
 
 **The rules of this environment** (each one exists because breaking it hits
@@ -69,6 +70,7 @@ for this explicitly):
 | Broad Explore sweep (naming conventions, all callers, similar modules) | `medium` |
 | Analyse tricky logic: validation rules, state machines, retries, data migrations | `high` |
 | Independent review of your own diff against the handbook, or a data-safety question | `xhigh` |
+| Plan critique (step 4) | `xhigh` |
 
 Never spawn `fork` subagents. A fork always inherits this session's fable/max
 and ignores `model`.
@@ -197,7 +199,37 @@ Step-by-step for a human running the app, as it will appear in the MR.
 ## Risks
 Data safety (losing/duplicating/reordering lab data, orders, results), non-idempotent
 retries (BullMQ, RabbitMQ), contract compatibility for adapters.
+
+## Plan review
+What the critic found (see below), and for each finding whether you changed the
+plan, turned it into an open question, or disagreed and why.
 ```
+
+**Have the plan critiqued before you publish it.** Write the `.md` first, then
+spawn one plain subagent (`model: "opus"`, `effort: "xhigh"`, no isolation, not a
+fork). It runs in this worktree and must not edit anything. Give it the ticket
+key, the plan path and the handbook path. Don't give it your reasoning: it should
+read the ticket, the handbook (`origin/main`, as in step 3) and the code itself,
+so its view doesn't simply mirror yours. Ask it to find only problems, each with
+a concrete reason and the file or handbook page it comes from:
+
+- requirements or acceptance criteria the plan misses or misreads,
+- handbook **must**/**should** rules the approach would break (layers, naming,
+  repositories, testing.md, migrations),
+- data-safety gaps: lost, duplicated or reordered lab data, non-idempotent
+  retries, migrations that drop or rewrite existing rows,
+- code paths the plan doesn't name but will have to change (callers, consumers,
+  contracts, frontend),
+- tests that are missing or on the wrong level,
+- assumptions about clinical or lab behaviour that should be open questions.
+
+Check every finding against the code yourself before acting on it; the critic can
+be wrong too. Then fix the plan, add an open question, or record that you
+disagree, and fill in "Plan review". Don't drop a finding without saying why: the
+user should see what was challenged. One critic round is enough. Only run a second
+one if the first changed the approach substantially.
+
+Then publish the page as described above.
 
 Then **stop and end your turn**. Keep the reply short: the plan page link, the
 numbered open questions, and the size estimate. Don't paste the whole plan into
@@ -269,6 +301,19 @@ Run these and fix failures caused by your change:
   rules, like the review bot will: layers, naming, repository rules, test
   structure, no `.env`/secrets, no edited merged migration, contracts compatible.
   Fix what you find.
+- Then get an independent review: commit everything, and invoke the
+  `code-review` skill with the Skill tool and args `high <current branch>`. It
+  reviews the whole branch against main and reads the code without your context.
+  Use exactly `high`: the user doesn't want `max` or `ultra` here, and no
+  `--comment`/`--fix`. For each finding, check it against the code:
+  - **real** → fix it, commit (`🐛`/`♻️ <KEY> …`), and rerun `check` and the
+    affected specs;
+  - **wrong or not worth changing** → note it with a one-line reason; it goes
+    into the MR's "Notes" so the reviewer sees it was considered;
+  - **needs a decision** (behaviour, scope, clinical) → don't guess. Stop before
+    pushing, end with `needs input: <KEY> review question: …`, and wait.
+
+  Rerun the review only if the fixes changed a lot of code.
 
 ## 7. Push and open a draft MR
 
@@ -305,6 +350,7 @@ Never use `--no-verify` or skip push hooks. The MR description (write it to
 - Not tested in the running app by the agent (agents don't start servers);
   please run "How to test" before marking it ready.
 - <handbook deviations and why, open questions, follow-ups>
+- <code-review findings you didn't adopt, each with the reason>
 ```
 
 The handbook says the author must test locally and CI must be green before review
@@ -320,9 +366,9 @@ infra down, MCP notices). Update `~/tickets/<KEY>-plan.md` with a "Status" line
 (MR link, what's left) so a later session can see where things stand. Republish
 the page only if the plan itself changed.
 
-Remind the user how to clean up once the MR is merged: `wt rm <slug>` (it refuses
-while there is unpushed or uncommitted work), then `claude rm <session id>`.
-`claude rm` alone keeps hook-managed worktrees on purpose.
+Remind the user to clean up once the MR is merged: `t done <KEY>`. It checks that
+the MR is merged at exactly this HEAD and the worktree is clean, then removes the
+session, the worktree, its DBs and the local branch. `t list` shows all tickets.
 
 ## Resuming
 

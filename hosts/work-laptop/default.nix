@@ -84,52 +84,11 @@ in
       }
     );
 
-    # `t DEV-1234`: start a background Claude agent on a Jira ticket in its own
-    # worktree (ticket skill). Needs the LIS repo's local `wt` worktree hooks.
-    # Reuses the ticket's branch if one exists, else starts with the bare key
-    # (the skill renames it to KEY/<slug> once it has read the ticket).
-    # The ticket session runs on fable/max (-m/-e override). Subagents fall back
-    # to opus; the skill sets their effort per task.
-    programs.fish.functions.t = ''
-      argparse -n t 'm/model=' 'e/effort=' -- $argv; or return 1
-      set -q _flag_model; or set -l _flag_model fable
-      set -q _flag_effort; or set -l _flag_effort max
-      if test (count $argv) -ne 1; or not string match -qr '^[A-Z][A-Z0-9]+-[0-9]+$' -- $argv[1]
-          echo "usage: t [-m MODEL] [-e EFFORT] <JIRA-KEY>   e.g. t DEV-1234, t -e high DEV-1234"
-          echo "       defaults: -m fable -e max"
-          return 1
-      end
-      set -l key $argv[1]
-      set -l flags --model $_flag_model --effort $_flag_effort
-      set -l common (git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-      or begin
-          echo "t: run this inside the LIS repo"
-          return 1
-      end
-      set -l root (path dirname $common)
-
-      # A worktree for this ticket already exists: don't create a second one.
-      set -l existing (git -C $root worktree list | string match -r "^\S+(?=\s+\S+\s+\[$key(?:/[^\]]*)?\]\$)")
-      if test -n "$existing"
-          echo "t: $key already has a worktree: $existing[1]"
-          echo "   find its agent with 'claude agents', or continue there with:"
-          echo "   cd $existing[1]; and CLAUDE_CODE_SUBAGENT_MODEL=opus claude -c $flags"
-          return 1
-      end
-
-      git -C $root fetch --quiet origin
-      set -l branch (git -C $root for-each-ref --format='%(refname:lstrip=2)' "refs/heads/$key/*" "refs/heads/$key")
-      test -n "$branch"; or set branch (git -C $root for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/$key/*" "refs/remotes/origin/$key")
-      if test (count $branch) -gt 1
-          echo "t: several branches for $key, start the one you want with:"
-          echo "   CLAUDE_CODE_SUBAGENT_MODEL=opus claude -w <branch> --bg $flags \"/ticket $key\""
-          printf '   %s\n' $branch
-          return 1
-      end
-      test -n "$branch"; or set branch $key
-
-      env -C $root CLAUDE_CODE_SUBAGENT_MODEL=opus claude -w $branch --bg $flags "/ticket $key"
-    '';
+    # `t`: Jira tickets worked by background Claude agents in LIS worktrees
+    # (ticket skill + the repo's local `wt` hooks): t start|list|attach|cd|plan|
+    # mr|logs|done|discard, with completions. `t help` lists them.
+    xdg.configFile."fish/functions/t.fish".source = ./fish/t.fish;
+    xdg.configFile."fish/completions/t.fish".source = ./fish/t-completions.fish;
 
     # Every commit on this machine, personal repos included, uses the work address.
     local.git.email = "daniel.mauderer@medicalvalues.de";
