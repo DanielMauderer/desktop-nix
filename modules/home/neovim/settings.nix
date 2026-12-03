@@ -174,6 +174,7 @@
       snacks-nvim
       rustaceanvim
       neotest
+      neotest-vitest
       nvim-dap
       nvim-dap-ui
       nvim-dap-python
@@ -842,6 +843,7 @@
     require("neotest").setup({
       adapters = {
         require("rustaceanvim.neotest"),
+        require("neotest-vitest"),
       },
     })
     vim.keymap.set("n", "<leader>rtt", function()
