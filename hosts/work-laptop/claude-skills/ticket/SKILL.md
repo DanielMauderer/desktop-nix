@@ -77,9 +77,30 @@ and ignores `model`.
 Use the Atlassian MCP: `getAccessibleAtlassianResources` for the cloud id, then
 `getJiraIssue` for the key. Read the summary, description, issue type, status,
 acceptance criteria, comments (requirements often get refined there), sub-tasks,
-parent/epic and linked issues. Skim linked issues and the epic enough to know how
-this ticket fits; don't work them. Attachments and screenshots in the description
+parent/epic and linked issues. Attachments and screenshots in the description
 can carry the actual requirement, so look at them when they're referenced.
+
+Requirements are often scattered across the parent and its sub-tasks, so build
+the bigger picture before you decide what this ticket covers:
+
+- **Parent** (the story or epic this ticket belongs to): read it like this
+  ticket, with description, acceptance criteria and comments. It usually holds
+  the feature's goal, the overall design and requirements that apply to all
+  sub-tasks.
+- **Siblings**: list the parent's other children
+  (`searchJiraIssuesUsingJql` with `parent = <PARENT-KEY>`) and skim each one's
+  summary, status and description. Together they show what the full feature
+  will look like and where this ticket's scope ends. Note which parts belong to
+  a sibling, and whether this ticket depends on one that isn't done yet. If a
+  sibling is in progress, check `glab mr list --search "<SIBLING-KEY>"` for an
+  MR you'd conflict with or build on.
+- **Own sub-tasks**, if this ticket is itself a parent: read them, since they
+  may define the ticket better than its own description.
+- **Linked issues**: skim enough to know how they relate.
+
+Don't work the parent or the siblings. When it isn't clear whether something
+belongs to this ticket or a sibling, make it an open question rather than
+silently doing it or leaving it out.
 
 If the MCP prints a notice about a deprecated endpoint, pass it on to the user
 once, in your report.
@@ -145,6 +166,11 @@ resuming. Number the open questions so the user can answer "Q2: …". Structure:
 ## Understanding
 What the ticket asks, in your words, and what "done" looks like (acceptance criteria).
 
+## Context and scope
+The bigger feature (parent) in two or three sentences. The siblings, one line
+each with key, status and what they cover. What's in scope here, what's
+explicitly left to which sibling, and dependencies on unfinished siblings.
+
 ## Open questions
 Anything about clinical or lab behaviour, data handling or requirements you'd
 otherwise have to guess. Ask, don't assume - in LIS a wrong guess can corrupt lab
@@ -181,12 +207,15 @@ plan, turned it into an open question, or disagreed and why.
 
 **Critique.** Spawn one plain subagent (`model: "opus"`, `effort: "xhigh"`, no isolation, not a
 fork). It runs in this worktree and must not edit anything. Give it the ticket
-key, the plan path and the handbook path. Don't give it your reasoning: it should
-read the ticket, the handbook (`origin/main`, as in step 3) and the code itself,
+key, the parent key, the plan path and the handbook path. Don't give it your
+reasoning: it should read the ticket, its parent and siblings, the handbook (`origin/main`, as in step 3) and the code itself,
 so its view doesn't simply mirror yours. Ask it to find only problems, each with
 a concrete reason and the file or handbook page it comes from:
 
-- requirements or acceptance criteria the plan misses or misreads,
+- requirements or acceptance criteria the plan misses or misreads, including
+  those in the parent ticket,
+- scope problems: work that belongs to a sibling sub-task, or something the
+  parent needs that no sibling covers either,
 - handbook **must**/**should** rules the approach would break (layers, naming,
   repositories, testing.md, migrations),
 - data-safety gaps: lost, duplicated or reordered lab data, non-idempotent
