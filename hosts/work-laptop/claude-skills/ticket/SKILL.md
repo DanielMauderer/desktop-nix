@@ -345,7 +345,7 @@ ME=$(glab api user | jq -r .username)
 glab mr create --draft --target-branch main \
   --title "<gitmoji> <KEY>: <summary>" \
   --description "$(cat .cache/ticket/<KEY>-mr.md)" \
-  --assignee "$ME" --reviewer "$ME" --remove-source-branch --yes
+  --assignee "$ME" --remove-source-branch --yes
 ```
 
 Never use `--no-verify` or skip push hooks. The MR description (write it to
@@ -374,7 +374,8 @@ Never use `--no-verify` or skip push hooks. The MR description (write it to
 
 The handbook says the author must test locally and CI must be green before review
 is requested. That's why the MR stays a draft and you never mark it ready or
-request reviews from others.
+request reviews. The user is the only assignee and the reviewer stays empty: the
+user picks reviewers once the MR is ready.
 
 ## 8. Report
 
