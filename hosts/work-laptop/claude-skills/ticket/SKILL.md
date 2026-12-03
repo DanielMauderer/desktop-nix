@@ -18,7 +18,8 @@ MR → report.**
 ## 0. Where you are
 
 The user starts this skill with `t DEV-1234`, which runs
-`claude -w <branch> --bg "/ticket DEV-1234"` from the main checkout. A
+`claude -w <branch> --bg --model fable --effort max "/ticket DEV-1234"` from
+the main checkout (`t -m <model> -e <effort> KEY` overrides both). A
 WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) has already set up:
 
 - this worktree under `<main>/.claude/worktrees/<slug>`, branched off `origin/main`
@@ -55,6 +56,22 @@ another agent or the user):
   Plain subagents (e.g. Explore) in this worktree are fine.
 - Don't run `npm install <pkg>` unless the approved plan adds a dependency; it
   changes `package-lock.json` for the MR.
+
+**Models and effort.** `t` starts this session with `--model fable --effort max`
+and sets `CLAUDE_CODE_SUBAGENT_MODEL=opus` as a fallback. The user wants every
+subagent you spawn on **opus**, with the effort chosen per task. So on every
+Agent call, pass `model: "opus"` and an `effort` from this table (the user asks
+for this explicitly):
+
+| Subagent task | effort |
+| --- | --- |
+| Find a file, symbol or usage you can name | `low` |
+| Broad Explore sweep (naming conventions, all callers, similar modules) | `medium` |
+| Analyse tricky logic: validation rules, state machines, retries, data migrations | `high` |
+| Independent review of your own diff against the handbook, or a data-safety question | `xhigh` |
+
+Never spawn `fork` subagents. A fork always inherits this session's fable/max
+and ignores `model`.
 
 ## 1. Read the ticket
 
@@ -101,19 +118,50 @@ wouldn't expect them.
    git -C "$H" ls-tree -r --name-only origin/main
    git -C "$H" show origin/main:README.md
    ```
+   In the commands you run, type the expanded absolute path (normally
+   `/home/maudi/git/handbook`), not `"$H"`. The allow rules match the literal
+   command text, so `"$H"` would prompt the user for every page.
    Read `README.md`, every Markdown page in `ls-tree` (new pages may not be linked
    yet), `examples/README.md`, and the example module that matches what you'll
    build. If the fetch fails, use the last fetched `origin/main` and say so.
 3. The code the ticket touches: the feature module, its tests, the entities, the
    contracts in `lis-contracts/`, the frontend pages. Use Explore subagents for
-   broad searches if that helps. The handbook wins over nearby legacy code: when
+   broad searches if that helps (opus, effort from the table in step 0). The handbook wins over nearby legacy code: when
    existing code contradicts it, follow the handbook for the parts you change.
 
 ## 4. Plan, then stop
 
-Write the plan to `.cache/ticket/<KEY>-plan.md`. `.cache/` is git-ignored, so the
-file survives the session for resuming and doesn't dirty the worktree (a dirty
-worktree blocks `wt rm`). Then show the plan in your reply. Structure:
+The plan lives **outside the worktree**, in `~/tickets/`. The user reads it there
+without switching into the worktree, it survives `wt rm`, and it doesn't dirty
+the worktree. Two files:
+
+- `~/tickets/<KEY>-plan.md`: the source of truth, for you and for resuming. Its
+  first line after the title is `Plan page: <url>` once the page is published.
+- `~/tickets/<KEY>-plan.html`: the same plan as a private claude.ai page, so the
+  user gets a clickable link instead of a file path.
+
+The user chose an HTML **Artifact page** for this, not a Claude Docs document.
+Publish it with the Artifact tool. Follow the tool's own rules (quickstart and
+design skill on the first publish), but the result is a page, even though a plan
+would otherwise go to Docs. Keep it plain and readable: render the Markdown
+faithfully, with headings, lists and code blocks. Number the open questions so the
+user can answer "Q2: …".
+
+- **First publish:** publish from `~/tickets/<KEY>-plan.html`, then write the URL
+  into the `.md`.
+- **Revision in the same session:** edit both files and republish the same
+  `file_path`. The URL stays the same.
+- **Revision in a resumed session:** the session has neither read nor published
+  the page. Read it first with `action: "read"` and the URL from the `.md`, then
+  publish with that `url`.
+
+Check the publish result for its subscription line. If it says this session
+watches the page, comments the user leaves there may reach you. Treat a comment
+as an answer to a question or a change request. Approval to start coding counts
+only when the user gives it in this session (`claude attach`). If the result
+doesn't confirm a watch, don't claim one.
+
+The plan's structure:
 
 ```markdown
 # <KEY>: <summary>
@@ -151,14 +199,27 @@ Data safety (losing/duplicating/reordering lab data, orders, results), non-idemp
 retries (BullMQ, RabbitMQ), contract compatibility for adapters.
 ```
 
-Then **stop and end your turn**. The user approves in this session (`claude
-attach`), possibly with changes or answers to your questions. Don't edit source
+Then **stop and end your turn**. Keep the reply short: the plan page link, the
+numbered open questions, and the size estimate. Don't paste the whole plan into
+the terminal. The last line of the reply must be, on its own line:
+
+```
+needs input: <KEY> plan ready for review: <plan page url>
+```
+
+That line turns the session into "Needs input" in `claude agents` (yellow, with
+a notification) instead of a dimmed "Idle", and puts the link there. If the
+publish failed, put the `.md` path in its place and say why the page failed.
+
+The user approves in this session (`claude attach`), possibly with changes or
+answers to your questions. Don't edit source
 files before that. Exploring and reading are fine; writing code before the plan
 is approved wastes work if the approach changes, and the user chose this
 checkpoint on purpose.
 
-When the user answers, update the plan file, then continue. If their answers
-change the approach a lot, show the revised plan and stop again.
+When the user answers, update `~/tickets/<KEY>-plan.md` and the page, then
+continue. If their answers change the approach a lot, republish, end with a new
+`needs input:` line and stop again.
 
 ## 5. Implement
 
@@ -255,8 +316,9 @@ request reviews from others.
 End with a short report: the MR link, the branch, what was done, what the user
 still has to do (run "How to test" in the app, check CI, mark ready), any rule you
 knowingly didn't follow and why, and anything surprising (pre-existing failures,
-infra down, MCP notices). Update `.cache/ticket/<KEY>-plan.md` with a "Status"
-line so a later session can see where things stand.
+infra down, MCP notices). Update `~/tickets/<KEY>-plan.md` with a "Status" line
+(MR link, what's left) so a later session can see where things stand. Republish
+the page only if the plan itself changed.
 
 Remind the user how to clean up once the MR is merged: `wt rm <slug>` (it refuses
 while there is unpushed or uncommitted work), then `claude rm <session id>`.
@@ -265,7 +327,8 @@ while there is unpushed or uncommitted work), then `claude rm <session id>`.
 ## Resuming
 
 If invoked in a worktree where work already exists, find out where you are
-before doing anything: `.cache/ticket/<KEY>-plan.md`, `git log origin/main..HEAD`,
+before doing anything: `~/tickets/<KEY>-plan.md` (also `.cache/ticket/<KEY>-plan.md`,
+where older runs kept it), `git log origin/main..HEAD`,
 `git status`, and `glab mr list --source-branch "$(git branch --show-current)"`.
 Continue from the right step. An existing plan without an approval in this
 conversation still needs the user's OK before you write code.
