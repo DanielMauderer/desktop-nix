@@ -13,19 +13,19 @@ function t --description 'Jira tickets in LIS worktrees: start, list, attach, cd
     set -l sub $argv[1]
     set -e argv[1]
     switch "$sub"
-        case start s
+        case start
             __t_start $argv
-        case list ls l ''
-            __t_list $argv
-        case attach a
+        case list ''
+            __t_list
+        case attach
             __t_attach $argv
         case cd
             __t_cd $argv
-        case plan p
+        case plan
             __t_plan $argv
         case mr
             __t_mr $argv
-        case logs log
+        case logs
             __t_logs $argv
         case done
             __t_done $argv
@@ -51,7 +51,7 @@ function __t_help
   t list                              tickets: agent state, MR, plan page
   t attach [KEY]                      open the ticket\'s agent session
   t cd [KEY]                          cd into the ticket\'s worktree
-  t plan [KEY]                        open the plan page (or print the plan file)
+  t plan [KEY]                        open the plan page in the browser
   t mr [KEY]                          MR state + pipeline, open it in the browser
   t logs [KEY]                        recent output of the ticket\'s agent
   t done [KEY]                        MR merged: remove session, worktree, DBs, branch
@@ -113,11 +113,23 @@ function __t_resolve
     return 1
 end
 
-# Newest agent session whose cwd is in the worktree, if any.
-function __t_session -a wt
-    claude agents --json --all 2>/dev/null | jq -r --arg w $wt '
+# Newest agent session (from `claude agents --json` on stdin) whose cwd is in
+# worktree $wt: prints its $field, or $default if there is none.
+function __t_agent_field -a wt field default
+    jq -r --arg w $wt --arg f $field --arg d "$default" '
         [.[] | select((.cwd // "") as $c | $c == $w or ($c | startswith($w + "/")))]
-        | sort_by(.startedAt) | last | .id // empty'
+        | sort_by(.startedAt) | last | if . then .[$f] else $d end'
+end
+
+# Session id of the worktree's agent, if any.
+function __t_session -a wt
+    claude agents --json --all 2>/dev/null | __t_agent_field $wt id ''
+end
+
+# How to continue a ticket whose agent session is gone.
+function __t_continue_hint -a key
+    echo "   continue in its worktree with:" >&2
+    echo "   t cd $key; and CLAUDE_CODE_SUBAGENT_MODEL=opus claude -c --model fable --effort max" >&2
 end
 
 function __t_plan_url -a key
@@ -139,14 +151,12 @@ function __t_start
     set -l root (__t_root); or return 1
 
     # A worktree for this ticket already exists: don't create a second one.
-    for line in (__t_worktrees $root)
-        set -l f (string split \t -- $line)
-        if test "$f[1]" = $key
-            echo "t: $key already has a worktree: $f[2]" >&2
-            echo "   't attach $key' to open its agent, or continue without one:" >&2
-            echo "   t cd $key; and CLAUDE_CODE_SUBAGENT_MODEL=opus claude -c $flags" >&2
-            return 1
-        end
+    set -l r (__t_resolve $key 2>/dev/null)
+    if test -n "$r"
+        echo "t: $key already has a worktree: $r[2]" >&2
+        echo "   't attach $key' opens its agent; if it has none," >&2
+        __t_continue_hint $key
+        return 1
     end
 
     git -C $root fetch --quiet origin
@@ -175,9 +185,7 @@ function __t_list
     printf '%-10s  %-9s  %-14s  %-44s  %s\n' KEY AGENT MR BRANCH PLAN
     for line in $lines
         set -l f (string split \t -- $line)
-        set -l agent (printf '%s\n' $agents | jq -r --arg w $f[2] '
-            [.[] | select((.cwd // "") as $c | $c == $w or ($c | startswith($w + "/")))]
-            | sort_by(.startedAt) | last | if . then .state else "-" end')
+        set -l agent (printf '%s\n' $agents | __t_agent_field $f[2] state -)
         set -l mr (printf '%s\n' $mrs | jq -r --arg b $f[3] '
             [.[] | select(.source_branch == $b)] | sort_by(.iid) | last
             | if . then "!\(.iid) \(if .draft and .state == "opened" then "draft" else .state end)" else "-" end')
@@ -191,8 +199,8 @@ function __t_attach
     set -l r (__t_resolve $argv[1]); or return 1
     set -l id (__t_session $r[2])
     if test -z "$id"
-        echo "t: no agent session for $r[1]; continue in its worktree with:" >&2
-        echo "   t cd $r[1]; and CLAUDE_CODE_SUBAGENT_MODEL=opus claude -c --model fable --effort max" >&2
+        echo "t: no agent session for $r[1];" >&2
+        __t_continue_hint $r[1]
         return 1
     end
     claude attach $id
