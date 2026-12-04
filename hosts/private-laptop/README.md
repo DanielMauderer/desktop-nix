@@ -6,7 +6,7 @@ Personal laptop — media consumption and light development. Install guide:
 - **Role:** media + some dev
 - **GPU:** Intel iGPU — VAAPI/QSV hardware video decode (`hardware.nix`)
 - **Kernel:** default nixpkgs
-- **Modules:** `base` + `desktop` + `waydroid` (Android container) + `darktable`
+- **Modules:** `base` + `desktop` + `waydroid` (Android container) + `darktable` (+ GIMP)
   (RAW editor) + `net` (home-server VPN client — `ssh home-server` + the NFS
   share, mounted over the VPN when roaming; enrolled per INSTALL.md). Laptop
   power management (power-profiles-daemon, brightnessctl) comes with the desktop
