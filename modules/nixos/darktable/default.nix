@@ -7,6 +7,6 @@
   home-manager.users.maudi.home.packages = [
     # withAi builds against onnxruntime: AI masks/denoise + the "AI" prefs tab.
     (pkgs.darktable.override { withAi = true; })
-    pkgs.gimp
+    (pkgs.gimp-with-plugins.override { plugins = [ pkgs.gimpPlugins.resynthesizer ]; })
   ];
 }
