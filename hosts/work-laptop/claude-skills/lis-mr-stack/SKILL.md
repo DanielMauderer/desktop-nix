@@ -193,7 +193,7 @@ under them. Do it in a scratch checkout instead:
 
 ### Branches someone else owns
 
-If an upper branch belongs to someone else (e.g. Jan stacked on Daniel's
+If an upper branch belongs to someone else (a colleague stacked on Daniel's
 branch), never rebase or force-push it. Merge the lower branch into it in a
 scratch checkout and push as a fast-forward, or leave it to its owner and say so.
 

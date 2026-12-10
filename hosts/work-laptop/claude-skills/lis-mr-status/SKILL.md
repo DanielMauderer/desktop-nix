@@ -7,8 +7,7 @@ user-invocable: false
 # Read LIS merge request state
 
 `glab` is authenticated. Run it from the repo or a worktree so `:id` resolves
-to the project (`medicalvalues/laboratory-information-system/laboratory-information-system`,
-id `69028797`). Always pass explicit arguments: several glab commands go
+to the project from the `origin` remote. Always pass explicit arguments: several glab commands go
 interactive without them and hang. `glab api` has **no `--jq`**, so pipe to
 `jq`. `glab mr view` and `glab mr list` take `-F json`.
 
@@ -65,9 +64,10 @@ glab mr update <iid> --description "$(cat <file>)"
 glab api "projects/:id/merge_requests/<iid>/approvals" | jq '{approved, approved_by:[.approved_by[].user.username]}'
 ```
 
-- Project settings (2026-12-08): approvals survive a push
-  (`reset_approvals_on_push: false`), open threads and a red pipeline don't block
-  merging, and MRs are squashed by default and merged with a merge commit.
+- MRs are squash-merged. Merge rules (approvals after a push, blocking
+  threads/pipelines) come from the project: read them with
+  `glab api "projects/:id/approvals"` and `glab api "projects/:id"` when they
+  matter. Don't assume.
 - `glab mr update --remove-source-branch` toggles the setting. Read it first.
 - Pushing to an already-approved MR is Daniel's call. Ask.
 
@@ -80,7 +80,7 @@ glab ci trace <job id> > .cache/job-<job id>.log 2>&1
 ```
 
 `include_retried=true` shows earlier attempts. A retry can fail for an
-unrelated reason (e.g. an expired image in Harbor) while the first run holds the
+unrelated reason (e.g. an expired CI image) while the first run holds the
 real failure. Read job logs from the file (tail plus the error sections), not
 whole.
 

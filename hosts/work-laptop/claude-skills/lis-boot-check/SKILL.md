@@ -32,12 +32,15 @@ time-limited start does.
    podman exec lis_rabbitmq_1 rabbitmqctl set_permissions -p lis-bootcheck guest ".*" ".*" ".*"
    ```
 2. Start with a time limit and overrides, in the background, logging to a file.
-   `.env` points `AMQP_COMMERCE` and `AMQP_DATAMANAGEMENT_URL` at the **remote
-   staging** cluster. Without overriding them the first attempt failed, and you
-   must not consume staging queues anyway. Environment variables beat
-   `--env-file`.
+   Some `AMQP_*` URLs in `.env` point at a **remote** broker, not the local
+   one. Without overriding them the first attempt failed, and you must not
+   consume remote queues anyway. List the variable names (never print the
+   values, since they hold credentials) with
+   `grep -oE '^AMQP_[A-Z_]*URL[A-Z_]*=|^AMQP_[A-Z]*=' .env`. Override every
+   one that isn't `127.0.0.1` with the throwaway vhost. Environment variables
+   beat `--env-file`.
    ```bash
-   PORT=3791 AMQP_URL=amqp://guest:guest@127.0.0.1:4949/lis-bootcheck AMQP_COMMERCE=amqp://guest:guest@127.0.0.1:4949/lis-bootcheck AMQP_DATAMANAGEMENT_URL=amqp://guest:guest@127.0.0.1:4949/lis-bootcheck REDIS_URL=redis://127.0.0.1:6136/14 timeout 150 direnv exec . npm run worker:dev > .cache/boot-worker.log 2>&1
+   PORT=3791 AMQP_URL=amqp://guest:guest@127.0.0.1:4949/lis-bootcheck <each remote AMQP var>=amqp://guest:guest@127.0.0.1:4949/lis-bootcheck REDIS_URL=redis://127.0.0.1:6136/14 timeout 150 direnv exec . npm run worker:dev > .cache/boot-worker.log 2>&1
    ```
    Run it as a background command. Same for `backend:dev` with `PORT=3792`
    (`.cache/boot-backend.log`). Redis db 14 keeps BullMQ jobs away from db 0
