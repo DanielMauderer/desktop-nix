@@ -157,6 +157,40 @@ The rebase itself:
   one session. After any submit, compare `git rev-parse <branch>` with
   `git rev-parse origin/<branch>`.
 
+#### Restack while Daniel's dev servers run from the worktree
+
+Seen 2026-12-10 (DEV-4749). A restack in the served worktree checks out every
+branch of the stack in turn, so his backend and frontend rebuild through all of
+them, and the `npm ci` for main's new lockfile would remove `node_modules` from
+under them. Do it in a scratch checkout instead:
+
+1. Save the leases and each part's diffstat to the job tmp dir:
+   `git log --no-walk --format='%H %D' <branches>`, and
+   `git diff --stat=200 <base> <part>` per part.
+2. In the served worktree, `git switch --detach`. It stays on the same commit
+   and no files change, but its branch can now be rebased elsewhere.
+3. Create the scratch checkout and its packages:
+   - `git worktree add --detach <job tmp>/wt-restack origin/main`;
+   - link only `.env`;
+   - run `npm ci` there and add the Sass wrapper. Give it its own `node_modules`,
+     never a symlink: `npm ci` through a link wipes the served one.
+4. Restack there:
+   - `git-spice -C <scratch> upstack restack --branch <bottom branch> --no-prompt`.
+     The scratch HEAD is detached, so `stack restack` has no branch to start from.
+   - On a conflict: resolve in the scratch, `git -C <scratch> add …`, then
+     `GIT_EDITOR=true git-spice -C <scratch> rebase continue --no-prompt`.
+   - Merge commits from earlier merge-ups are dropped, and a fix that came in
+     through them is skipped as already applied. The history becomes linear.
+5. Compare each part's new diffstat with the saved one. Only files with a
+   resolved conflict may differ. The guard refuses shell loops and process
+   substitution, so compare with a small node script.
+6. Verify each touched part in detached checkouts of the scratch.
+7. Remove the scratch: first the `.env` link, then `git worktree remove --force`.
+8. Leave the served worktree detached. Daniel stops mprocs, switches to the
+   branch, runs `npm ci`, adds the Sass wrapper and starts `t serve` again.
+9. Give the leases bottom-up, and suggest spacing the pushes: seven pipelines
+   at once got memory-killed.
+
 ### Branches someone else owns
 
 If an upper branch belongs to someone else (e.g. Jan stacked on Daniel's
