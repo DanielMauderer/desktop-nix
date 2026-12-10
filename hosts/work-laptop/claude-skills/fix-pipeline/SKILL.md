@@ -19,9 +19,6 @@ human to decide.** The whole point of this skill is the split: a wrong "fix" to
 a real bug is worse than leaving it red, so when in doubt, report instead of
 touching it.
 
-The skill leaves all changes **in the working tree** — it never commits or
-pushes. The user reviews the diff and pushes when ready.
-
 ## Repo-specific notes first
 
 This is a generic, personal skill. Before step 1, look for repo-specific
@@ -141,7 +138,7 @@ Always end with a clear summary, even if everything was fixed. Use this shape:
 ```
 ## Pipeline: <branch> — <overall status>
 
-### Fixed (in working tree, not committed)
+### Fixed
 - <job>: <what changed, scope>. Verified: <command> now passes.
 
 ### Needs your attention (not touched)
@@ -157,5 +154,3 @@ Be honest in the notes: passing the local check is strong evidence but not a
 guarantee CI goes green (different image, fresh dependency install, CI-only
 env). Never claim "the pipeline will pass" — claim "the local equivalent now
 passes."
-
-Leave the changes unstaged. Don't commit, don't push — that's the user's call.

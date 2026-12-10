@@ -63,7 +63,7 @@ in
     # Teams, work-only: Electron wrapper around the web client (Microsoft's
     # native Linux client is discontinued).
     # glab: GitLab CLI for the work GitLab.
-    # git-spice: stacked MRs (split-branch skill). nixpkgs ships it only as `gs`,
+    # git-spice: stacked MRs. nixpkgs ships it only as `gs`,
     # which collides with Ghostscript, so add an unambiguous `git-spice` name.
     home.packages = [
       pkgs.teams-for-linux
@@ -77,7 +77,7 @@ in
 
     # Personal GitLab-workflow Claude skills, usable in any work repo. Linked
     # per skill so ~/.claude/skills (claude.ai-synced skills) stays writable.
-    home.file = lib.genAttrs' [ "fix-pipeline" "fix-mr-comments" "split-branch" "ticket" ] (
+    home.file = lib.genAttrs' [ "fix-pipeline" "fix-mr-comments" "ticket" ] (
       name:
       lib.nameValuePair ".claude/skills/${name}/SKILL.md" {
         source = ./claude-skills/${name}/SKILL.md;

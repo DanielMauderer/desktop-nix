@@ -22,14 +22,10 @@ typing: a confident fix to a comment the reviewer actually wanted _discussed_ is
 worse than leaving it for the human. When the comment encodes a choice, ask;
 when it implies a design change, report.
 
-Two boundaries are absolute:
-
-- **This skill never writes to GitLab.** No posting comments, no replying to
-  threads, no resolving discussions, no approving. It only _reads_ the MR. Every
-  GitLab-side action stays the user's to do by hand. The report tells them what
-  to resolve or answer.
-- **All edits stay in the working tree.** Never commit, never push, never stage
-  deliberately for the user. They review the diff and push when ready.
+**This skill never writes to GitLab.** No posting comments, no replying to
+threads, no resolving discussions, no approving. It only _reads_ the MR. Every
+GitLab-side action stays the user's to do by hand. The report tells them what
+to resolve or answer.
 
 ## Repo-specific notes first
 
@@ -197,7 +193,7 @@ themselves. Use this shape:
 ```
 ## MR !<iid> review comments — <N unresolved>
 
-### Fixed (in working tree, not committed)
+### Fixed
 - <file:line> — "<short quote of the comment>"
   Did: <what changed, and where else it was applied>. Checks: <result>.
 
@@ -212,10 +208,9 @@ themselves. Use this shape:
   wants another opinion>. Suggested next step: <pointer or what to clarify>.
 
 ### Reminders
-- Nothing was committed, pushed, or posted to GitLab. Review the diff, then
-  resolve/answer the threads yourself.
+- Nothing was posted to GitLab. Resolve/answer the threads yourself.
 - Checks (<command>) verified locally; <note any pre-existing failures separated out>.
 ```
 
 Be honest: if you weren't sure a comment was addressed, say so rather than
-silently picking a bucket. Leave all changes unstaged.
+silently picking a bucket.
