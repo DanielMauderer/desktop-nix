@@ -5,11 +5,12 @@
 #   t start <KEY> [-m MODEL] [-e EFFORT]   also: t <KEY>
 #   t list                                 also: t
 #   t attach|cd|plan|mr|logs [KEY]
+#   t serve [-a] [KEY]
 #   t done [KEY]  /  t discard [KEY]
 #
 # KEY may be omitted inside a ticket worktree, and is case-insensitive.
 
-function t --description 'Jira tickets in LIS worktrees: start, list, attach, cd, plan, mr, logs, done, discard'
+function t --description 'Jira tickets in LIS worktrees: start, list, attach, cd, plan, mr, logs, serve, done, discard'
     set -l sub $argv[1]
     set -e argv[1]
     switch "$sub"
@@ -27,6 +28,8 @@ function t --description 'Jira tickets in LIS worktrees: start, list, attach, cd
             __t_mr $argv
         case logs
             __t_logs $argv
+        case serve
+            __t_serve $argv
         case done
             __t_done $argv
         case discard
@@ -54,6 +57,7 @@ function __t_help
   t plan [KEY]                        open the plan page in the browser
   t mr [KEY]                          MR state + pipeline, open it in the browser
   t logs [KEY]                        recent output of the ticket\'s agent
+  t serve [-a] [KEY]                  backend + frontend of the worktree (-a: + worker)
   t done [KEY]                        MR merged: remove session, worktree, DBs, branch
   t discard [KEY]                     abandon: same, throwing away local work
 
@@ -237,6 +241,17 @@ function __t_mr
     printf '%s\n' $mr | jq -r '"!\(.iid) \(.state)\(if .draft then " (draft)" else "" end) · pipeline: \(.head_pipeline.status // "none") · \(.web_url)"'
     xdg-open (printf '%s\n' $mr | jq -r .web_url) >/dev/null 2>&1 &
     disown
+end
+
+# `just serve` in the worktree: compose from the main checkout, then `wt serve`
+# (proxy config, own vhost + Redis db, seeded DB, mprocs). Only one checkout can
+# serve at a time; wt names whatever holds the ports.
+function __t_serve
+    argparse -n 't serve' a/all -- $argv; or return 1
+    set -l r (__t_resolve $argv[1]); or return 1
+    set -l recipe serve
+    set -q _flag_all; and set recipe serve-all
+    env -C $r[2] direnv exec . just $recipe
 end
 
 function __t_logs
