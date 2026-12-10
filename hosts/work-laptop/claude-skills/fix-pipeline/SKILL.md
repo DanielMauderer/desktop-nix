@@ -30,6 +30,16 @@ guidance and let it win wherever it is more specific:
   read it and follow it.
 - The repo's `CLAUDE.md` / `AGENTS.md` / `CONTRIBUTING.md` for how to run
   lint, format, typecheck and tests locally.
+- **In the LIS repo** (laboratory-information-system): load `lis-checks` for
+  the local equivalents and their known noise, and `lis-mr-status` for the
+  pipeline/job recipes. Two LIS-specific failure shapes:
+  - `npm error signal SIGKILL` at the very end of the test job, with no failing
+    test in the log, is the CI runner's memory limit, not code. Say so, check
+    the branch's specs locally, and suggest a retry. Look at earlier attempts with
+    `include_retried=true` on `…/pipelines/<id>/jobs`.
+  - A failure that appeared after main moved (a rename on main the branch still
+    uses): check whether main already has the fix. If so, merging `origin/main`
+    is the fix (`lis-resolve-merge-conflict`).
 
 ## The core idea: classify, then act
 

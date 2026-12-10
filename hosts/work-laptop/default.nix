@@ -75,14 +75,32 @@ in
       })
     ];
 
-    # Personal GitLab-workflow Claude skills, usable in any work repo. Linked
-    # per skill so ~/.claude/skills (claude.ai-synced skills) stays writable.
-    home.file = lib.genAttrs' [ "fix-pipeline" "fix-mr-comments" "ticket" ] (
-      name:
-      lib.nameValuePair ".claude/skills/${name}/SKILL.md" {
-        source = ./claude-skills/${name}/SKILL.md;
-      }
-    );
+    # Personal GitLab-workflow Claude skills. fix-* work in any work repo;
+    # ticket and the lis-* reference skills (loaded by agents, not typed) are
+    # for LIS. Linked file by file (recursive) so ~/.claude/skills
+    # (claude.ai-synced skills) stays writable.
+    home.file =
+      lib.genAttrs'
+        [
+          "fix-pipeline"
+          "fix-mr-comments"
+          "ticket"
+          "lis-guard-safe-commands"
+          "lis-handbook"
+          "lis-checks"
+          "lis-mr-status"
+          "lis-mr-stack"
+          "lis-resolve-merge-conflict"
+          "lis-scratch-worktree"
+          "lis-boot-check"
+        ]
+        (
+          name:
+          lib.nameValuePair ".claude/skills/${name}" {
+            source = ./claude-skills/${name};
+            recursive = true;
+          }
+        );
 
     # `t`: Jira tickets worked by background Claude agents in LIS worktrees
     # (ticket skill + the repo's local `wt` hooks): t start|list|attach|cd|plan|

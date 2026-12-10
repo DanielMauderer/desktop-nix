@@ -1,0 +1,76 @@
+---
+name: lis-checks
+description: How to run and read the LIS repo's local checks (typos, oxlint, prettier, typecheck, eslint, vitest, migration check, Angular build) in the laboratory-information-system repo and its worktrees, and which failures are known noise. Load before verifying any LIS change, in /ticket step 6, fix-mr-comments, fix-pipeline and after resolving merge conflicts; and whenever `npm run precommit`, `check`, typos, typecheck or a spec run fails in a way that may not be yours.
+user-invocable: false
+---
+
+# Run and read the LIS checks
+
+Past sessions lost the most time here on one detour. `npm run precommit` stops
+at the first step (`typos`) on German words in files nobody touched. The agent
+then pulls the steps out of `package.json`, runs them by hand and "proves" the
+failure predates its edits with `git stash; typos; git stash pop`. The stash is
+shared by all worktrees, so never do that. Use the commands below.
+
+Everything runs in the devShell: prefix `direnv exec . ` unless your shell
+already has it.
+
+## The fast path
+
+| What | Command | Notes |
+| --- | --- | --- |
+| All static checks, in parallel | `direnv exec . check > .cache/check.log 2>&1` | Prints `✓`/`✗` per step (typos, oxlint, fmt-check, typecheck, lint), then the logs of the failed ones (summary: `grep -a -e ✓ -e ✗ .cache/check.log`). Same steps as `npm run precommit`, but it doesn't stop at the first failure. |
+| Format | `direnv exec . npx prettier --write <files>` | `fmt` exists, but it always formats the whole repo (`prettier --write . "$@"`). |
+| Lint fix | `direnv exec . oxlint --fix <files>` | Use the **devShell** oxlint (pinned 1.86). `npx oxlint` pulls an unpinned 1.97 from the npx cache (Daniel's decision 2026-12-10, though the repo rule still says npx). |
+| eslint on files | `direnv exec . npx eslint <files>` | The whole repo: `lint` (cached). |
+| Typecheck | `direnv exec . typecheck` | Backend and frontend tsc, incremental. `npm run typecheck` is uncached and can run out of memory. If so, `NODE_OPTIONS=--max-old-space-size=8192`. |
+| Specs | `direnv exec . npx vitest run <spec files or module dir>` | Run the specs you touched plus those of the modules you changed. The whole suite only for cross-cutting changes. |
+| Angular templates | `direnv exec . npm run frontend:build` | The **only** check that type-checks templates. tsc and the specs don't. Run it after any template change. |
+| Migrations | `MIKRO_ORM_MIGRATIONS_SNAPSHOT_NAME=.snapshot-lis direnv exec . npm run database:check-migration` | Without the pin, a worktree compares against its own empty DB and always says "Changes detected". |
+| Everything CI checks | `direnv exec . just pipeline` | check + migration check + tests. Main checkout only; in a worktree use the pinned migration check above. |
+
+Write long output to a log under `.cache/` (ignored) and read the relevant part
+from there, rather than piping the whole run into the context.
+
+## Known noise (not your failure)
+
+- **typos on untouched files.** Compare against your own files only:
+  `direnv exec . typos <changed files>`. Get the list from
+  `git diff --name-only origin/main...HEAD` plus `git status --short`. If
+  those pass, the rest is pre-existing. Say so, don't fix unrelated files. There is
+  no `npx typos`.
+- **`ECONNREFUSED 127.0.0.1:9855` at vitest teardown**, with a global-setup
+  warning: the device-gateway Postgres is down. LIS specs still run. Report it,
+  don't fix infrastructure.
+- **DB specs fail to connect at all**: the shared containers are down or lost
+  their host ports. Don't start or recreate them from a worktree. Tell Daniel.
+  The fix is `podman compose` from the **main checkout** with its
+  `docker-compose.override.yml`; without the override there are no published ports.
+- **typecheck errors that exist on main.** Check whether the erroring files
+  differ from main: `git diff --quiet origin/main -- <file>`. During a merge,
+  compare with `MERGE_HEAD`. Unchanged files mean the error is pre-existing.
+  Report it with the evidence.
+- **Type errors right after a rebase, merge or fast-forward that changed
+  `package-lock.json`** (Renovate moves main several times a day): run
+  `direnv exec . npm ci` first, then check again.
+- **CI only:** `npm error signal SIGKILL` at the end of the test job is the
+  runner's memory limit, not a failing test. See fix-pipeline.
+
+## Never
+
+- `npx mikro-orm migration:create --dump` as a "dry run". It writes the
+  migration and a `.snapshot-lis_1.json` anyway. Use the pinned
+  `database:check-migration`.
+- `npm run seed` or `just seed` to get data. `just seed` now drops the dev DB
+  first (`migration:fresh --drop-db`), and seeding publishes AMQP events on the
+  shared broker.
+- `git stash` to compare with the old state. Use `git diff origin/main` or a
+  scratch checkout (`lis-scratch-worktree`).
+- Edit test expectations to make a failing test pass.
+
+## Prove a new test catches the bug (red check)
+
+For a bug fix, show the test fails without the fix. Revert only the fix in the
+working tree (`git diff -- <source file>` and reverse it with the Edit tool),
+run the spec, see it fail for the right reason, then restore the fix and run it
+green. Mention the red run in the report or MR.

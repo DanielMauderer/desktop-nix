@@ -4,6 +4,7 @@ _: {
     ./greetd.nix
     ./packages.nix
     ./theming.nix
+    ./printing.nix
     ./home.nix
   ];
 }

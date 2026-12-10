@@ -35,6 +35,19 @@ personal skills shadow project skills of the same name, so read it and follow it
 where it is more specific (e.g. the exact verify command). Also skim the repo's
 `CLAUDE.md` for its lint/format/test commands.
 
+**In the LIS repo** (laboratory-information-system), load these reference skills
+instead of working things out:
+
+- `lis-mr-status`: read the MR and its threads. It covers the `claude-mv`
+  bot's review note, which `--unresolved` misses, and checking the MR isn't
+  already merged.
+- `lis-mr-stack`: the MR is part of a stack. Fixes go on the branch whose MR
+  got the comment and are merged up the stack.
+- `lis-checks`: step 5. Use `check`, not `npm run precommit`, which stops at
+  pre-existing typos.
+- `lis-handbook`: the handbook in one call, when a fix touches its rules.
+- `lis-guard-safe-commands`: in a `.claude/worktrees/*` ticket worktree.
+
 ## The core idea: triage into three buckets
 
 For each unresolved reviewer comment, decide one of:

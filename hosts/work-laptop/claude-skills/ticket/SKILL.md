@@ -30,8 +30,24 @@ main checkout. A WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) 
   `lint`/`typecheck` tools exist only in it, so run commands as
   `direnv exec . <cmd>` unless your shell already has it loaded.
 
-Find the main checkout with
-`dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`.
+The main checkout is `/home/maudi/git/laboratory-information-system`, the
+handbook `/home/maudi/git/handbook`. Don't compute these paths: the worktree
+guard of this session refuses `$(git …)` and loops around git. **Load the
+`lis-guard-safe-commands` skill before your first command**, since it lists what
+the guard accepts and that there is no `python3`.
+
+Reference skills for the repeated chores. Load them instead of working the
+procedure out again:
+
+| Chore | Skill |
+| --- | --- |
+| Reading the handbook (step 3) | `lis-handbook` |
+| Running and reading the checks (steps 5–6) | `lis-checks` |
+| More than one MR for the ticket (step 7, later review fixes, rebases) | `lis-mr-stack` |
+| Conflicts after a fast-forward, merge or restack | `lis-resolve-merge-conflict` |
+| MR, thread and pipeline state | `lis-mr-status` |
+| Code at another revision, or this worktree switched under you | `lis-scratch-worktree` |
+| Does the worker/backend still boot (only when Daniel asks, see the rules below) | `lis-boot-check` |
 
 **Check first:** `.env` contains a line starting with `# wt: copied from`. If it
 doesn't, you're not in a `wt` worktree (e.g. someone ran `/ticket` in the main
@@ -75,7 +91,10 @@ and ignores `model`.
 ## 1. Read the ticket
 
 Use the Atlassian MCP: `getAccessibleAtlassianResources` for the cloud id, then
-`getJiraIssue` for the key. Read the summary, description, issue type, status,
+`getJiraIssue` for the key. If the MCP isn't signed in, a sign-in from another
+window doesn't reach this background session. End with
+`needs input: <KEY> Atlassian MCP not signed in - run /mcp in this session (t attach <KEY>)`
+and wait. Read the summary, description, issue type, status,
 acceptance criteria, comments (requirements often get refined there), sub-tasks,
 parent/epic and linked issues. Attachments and screenshots in the description
 can carry the actual requirement, so look at them when they're referenced.
@@ -117,7 +136,8 @@ characters, e.g. `DEV-5776/change-disabled-background`.
 - If the current branch already starts with `<KEY>/`, keep it: it's a resumed
   ticket.
 - If the current branch is the bare key (fresh start from `t start`) and has no
-  upstream (`git rev-parse --abbrev-ref @{u}` fails), rename it:
+  upstream (`git rev-parse --abbrev-ref @{u}` exits 128; that's the expected
+  answer, not an error), rename it:
   `git branch -m <KEY>/<slug>`. Renaming is safe: the worktree's DB names are
   stored in `.env`, not derived from the branch.
 - If it already has an upstream, don't rename it; mention it in the report.
@@ -129,21 +149,10 @@ review bot checks MRs against exactly these, and rules often matter where you
 wouldn't expect them.
 
 1. `CLAUDE.md` and every file in `.claude/rules/`.
-2. The engineering handbook, `origin/main` only. It's a sibling of the **main
-   checkout**, not of this worktree:
-   `H="$(dirname "$MAIN")/handbook"` where `$MAIN` is the main checkout. Don't
-   check out, pull or stash in it; read it through git:
-   ```bash
-   git -C "$H" fetch origin main
-   git -C "$H" ls-tree -r --name-only origin/main
-   git -C "$H" show origin/main:README.md
-   ```
-   In the commands you run, type the expanded absolute path (normally
-   `/home/maudi/git/handbook`), not `"$H"`. The allow rules match the literal
-   command text, so `"$H"` would prompt the user for every page.
-   Read `README.md`, every Markdown page in `ls-tree` (new pages may not be linked
-   yet), `examples/README.md`, and the example module that matches what you'll
-   build. If the fetch fails, use the last fetched `origin/main` and say so.
+2. The engineering handbook, `origin/main` only, read as the `lis-handbook`
+   skill says: fetch, list, then every page in **one** `git show` call, plus
+   the example module that matches what you'll build. If the fetch fails, use
+   the last fetched `origin/main` and say so.
 3. The code the ticket touches: the feature module, its tests, the entities, the
    contracts in `lis-contracts/`, the frontend pages. Use Explore subagents for
    broad searches if that helps (opus, effort from the table in step 0). The
@@ -238,6 +247,17 @@ follow its own rules (quickstart and design skill on the first publish), but mak
 a page, even though a plan would otherwise go to Docs. Keep it plain: render the
 Markdown faithfully, with headings, lists and code blocks.
 
+Render it with the script that ships with this skill. Don't write a new one.
+Run it from the worktree root so `marked` resolves from `node_modules`:
+
+```bash
+direnv exec . node /home/maudi/.claude/skills/ticket/render-plan.mjs /home/maudi/tickets/<KEY>-plan.md /home/maudi/tickets/<KEY>-plan.html <KEY> <branch> "<status sentence>" "plan"
+```
+
+The status sentence goes into the page header, e.g. `Waiting for review.` or
+`Approved, implementing.` The script already handles the light/dark tokens, the
+contents list and the `Q<n>` question tags.
+
 - **First publish:** publish the `.html`, then add `Plan page: <url>` as the
   first line after the title in the `.md` (`t plan` and `t list` read it there).
 - **Revision in the same session:** edit both files and republish the same
@@ -279,8 +299,18 @@ and stop again.
 - Commit in logical steps, with messages in the repo's style: a gitmoji, the key,
   a short summary, e.g. `✨ DEV-1234 order-module: lock orders after release`,
   `🐛 DEV-1234 fix …`, `♻️ DEV-1234 …`. Look at `git log origin/main` for more.
-- After editing source files, run `npm run format` and `npx oxlint --fix`
-  (post-change-cleanup rule), and fix what remains.
+- After editing source files, format and lint-fix them (post-change-cleanup
+  rule) with the devShell's pinned oxlint, not `npx oxlint`, which pulls an
+  unpinned newer one:
+  `direnv exec . npx prettier --write <files>` and
+  `direnv exec . oxlint --fix <files>`. Then fix what remains.
+- `npm run frontend:i18n-translate` writes `messages.json`/`messages.en.json`
+  without the trailing newline. Run prettier on both afterwards.
+- Before the first edit, and after every `git fetch`, check whether `origin/main`
+  moved (`git log --oneline HEAD..origin/main`). While nothing is pushed,
+  rebase onto it. If `package-lock.json` changed, `direnv exec . npm ci`.
+- A sliced ticket gets one branch per slice, tracked with git-spice from the
+  start (`lis-mr-stack`, part A).
 - **Migrations**: run `npm run database:generate-migration` (gateway:
   `device-gateway:generate-migration`) with the snapshot name pinned, so that the
   tracked snapshot is updated exactly as when a developer generates it against a
@@ -299,11 +329,14 @@ and stop again.
 
 ## 6. Verify
 
-Run these and fix failures caused by your change:
+Run these and fix failures caused by your change. The `lis-checks` skill has
+the exact commands and the known noise. Don't re-derive it.
 
-- `direnv exec . check`: typos, oxlint, prettier, typecheck and eslint in parallel.
-  If `typos` fails only on files you didn't touch, that's pre-existing; say so,
-  don't fix unrelated files.
+- `direnv exec . check > .cache/check.log 2>&1`: typos, oxlint, prettier,
+  typecheck and eslint in parallel. If `typos` fails only on files you didn't
+  touch, that's pre-existing; say so, don't fix unrelated files.
+- After any change to an Angular template: `direnv exec . npm run frontend:build`.
+  It's the only check that type-checks templates.
 - `direnv exec . npx vitest run <the spec files you added or touched, plus the
   specs of the modules you changed>`. Run the whole suite if the change is
   cross-cutting. A teardown `ECONNREFUSED` on port 9855 means the gateway
@@ -338,6 +371,16 @@ Run these and fix failures caused by your change:
 
 After the plan was approved and step 6 is green, push and open the MR without
 asking again. The user allowed this and will review the draft.
+
+For more than one slice, submit the stack as the `lis-mr-stack` skill says
+(part B) instead of the single `glab mr create` below. The description template
+and the assignee and reviewer rules are the same per MR.
+
+For a UI change the MR needs a screenshot (handbook `merge-requests.md`;
+reviewers ask for it). Render the component in a headless browser as the memory
+"Look at a LIS component in a headless browser" describes, save the PNG to
+`~/tickets/<KEY>-<name>.png`, and say in the MR notes and the report that Daniel
+uploads it. glab can't attach images.
 
 ```bash
 git push -u origin HEAD
