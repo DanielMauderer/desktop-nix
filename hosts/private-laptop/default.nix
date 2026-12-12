@@ -7,6 +7,7 @@ _: {
     ../../modules/nixos/darktable
     ../../modules/nixos/net
     ./hardware.nix
+    ./prochot.nix # TEMP: dead battery throttle workaround — drop after battery swap
     # ./hardware/hardware-configuration.nix  # uncomment after install-time
     # `nixos-generate-config --no-filesystems` (see INSTALL.md)
   ];

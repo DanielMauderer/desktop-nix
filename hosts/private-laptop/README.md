@@ -11,6 +11,9 @@ Personal laptop — media consumption and light development. Install guide:
   share, mounted over the VPN when roaming; enrolled per INSTALL.md). Laptop
   power management (power-profiles-daemon, brightnessctl) comes with the desktop
   stack.
+- **Temporary:** `prochot.nix` clears BD PROCHOT (MSR 0x1FC bit 0) because the
+  dead battery makes the firmware pin the CPU at 1.2 GHz. Remove it after the
+  battery (Dell TP1GT61) is replaced.
 - **Monitoring:** pushes host metrics (60s) and warning-level journal to the
   server's Grafana over `wg0` — one low-priority Alloy process, no inbound port.
   Because it pushes rather than being scraped, being asleep or away from the VPN
