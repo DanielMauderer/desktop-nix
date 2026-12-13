@@ -4,12 +4,14 @@
 # printers, so no vendor driver is needed.
 { pkgs, ... }:
 {
-  services.printing.enable = true;
-  services.ipp-usb.enable = true;
+  services = {
+    printing.enable = true;
+    ipp-usb.enable = true;
 
-  services.avahi = {
-    enable = true;
-    nssmdns4 = true;
+    avahi = {
+      enable = true;
+      nssmdns4 = true;
+    };
   };
 
   environment.systemPackages = [ pkgs.system-config-printer ];
