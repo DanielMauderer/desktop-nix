@@ -41,6 +41,7 @@ jobs:
             stalled-download-timeout = 60
             download-attempts = 5
             fallback = true
+            max-jobs = auto
       - id: list
         run: |
           isTest='n: builtins.match "test-.*" n != null'
@@ -73,6 +74,7 @@ jobs:
             stalled-download-timeout = 60
             download-attempts = 5
             fallback = true
+            max-jobs = auto
       - uses: cachix/cachix-action@v17
         with:
           name: desktop-nix
@@ -82,15 +84,22 @@ jobs:
       # the flake inputs, exactly as modules/nixos/server/greenhouse.nix does
       # (same drvPath); uncached, home-server and test-greenhouse each spent
       # ~10 min fetching ~1600 crate/npm tarballs and compiling the backend.
+      # merle (modules/nixos/apps.nix) and darktable with withAi
+      # (modules/nixos/darktable) likewise each cost ~5 min of compile on every
+      # runner that builds a workstation closure; both are taken exactly as the
+      # modules take them, so the drvPaths match.
       - run: |
           .github/retry nix build -L --no-link \
             .#nixosConfigurations.private-laptop.config.programs.hyprland.package \
             .#nixosConfigurations.private-laptop.config.programs.hyprland.portalPackage \
             .#nixosConfigurations.private-laptop.config.home-manager.users.maudi.programs.noctalia.package
           .github/retry nix build -L --no-link --impure --expr '
-            let i = (builtins.getFlake "git+file://${toString ./.}").inputs;
+            let f = builtins.getFlake "git+file://${toString ./.}";
+                i = f.inputs;
             in [ i.greenhouse.packages.x86_64-linux.backend
-                 i.greenhouse.packages.x86_64-linux.web ]'
+                 i.greenhouse.packages.x86_64-linux.web
+                 i.merle.packages.x86_64-linux.default
+                 (f.nixosConfigurations.desktop.pkgs.darktable.override { withAi = true; }) ]'
 
   # The cheap checks (lint, host-assertions) in one job; see discover-checks.
   # --keep-going so one failing lint doesn't hide the others.
@@ -110,6 +119,7 @@ jobs:
             stalled-download-timeout = 60
             download-attempts = 5
             fallback = true
+            max-jobs = auto
       - uses: cachix/cachix-action@v17
         with:
           name: desktop-nix
@@ -161,6 +171,7 @@ jobs:
             stalled-download-timeout = 60
             download-attempts = 5
             fallback = true
+            max-jobs = auto
       # Pull-only: warm-cache is the one job that pushes. The Actions cache
       # (cache-nix-action) was dropped: its per-key /nix tarballs, gc-trimmed to
       # fit the 10 GB quota, never retained the Hyprland/Noctalia builds.
@@ -210,6 +221,7 @@ jobs:
             stalled-download-timeout = 60
             download-attempts = 5
             fallback = true
+            max-jobs = auto
       # Pull-only: warm-cache is the one job that pushes.
       - uses: cachix/cachix-action@v17
         with:
