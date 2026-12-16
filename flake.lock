@@ -753,11 +753,11 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1797414031,
-        "narHash": "sha256-fhY2S0jtjonev1OR3Kg10lVDCquUJGWnc8CO0twhiv0=",
+        "lastModified": 1797432843,
+        "narHash": "sha256-SX09hGM4QIUf6dIt1lyJAcRhYHKP33TGlnOyFGSPhEE=",
         "owner": "DanielMauderer",
         "repo": "merle",
-        "rev": "06b3780761a95e02ad4e90e38c8a221180c6c49b",
+        "rev": "a6bb96b418984a41fa91af802dbf626bc6093db9",
         "type": "github"
       },
       "original": {
