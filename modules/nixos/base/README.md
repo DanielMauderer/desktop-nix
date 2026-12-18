@@ -6,7 +6,7 @@ headless home-server deliberately omits.
 
 Imports:
 - `../core` — the machine-agnostic baseline (see `core/README.md`).
-- `../apps.nix` — GUI apps (Spotify, Zen Browser, mpv, imv, merle) + the unfree allowlist + MIME defaults (merle for CR2/CR3, imv for other images).
+- `../apps.nix` — GUI apps (Spotify, Zen Browser, mpv, imv, merle) + the unfree allowlist + MIME defaults (merle for every format it reads — RAW, JPEG, PNG, TIFF, WebP, … — imv for GIF/SVG/AVIF/HEIF/JXL).
 - `../dev` — system-side dev (Podman).
 - `../virtualisation` — libvirt/KVM.
 - `./audio.nix` — PipeWire.

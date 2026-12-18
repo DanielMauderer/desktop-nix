@@ -4,6 +4,39 @@
   lib,
   ...
 }:
+let
+  # Every merle extension (merle-photo's RAW_EXTENSIONS + RASTER_EXTENSIONS)
+  # that shared-mime-info knows; arq, crm, ori and pam have no MIME type.
+  merleMimeTypes = [
+    "image/x-hasselblad-3fr"
+    "image/x-sony-arw"
+    "image/x-canon-cr2"
+    "image/x-canon-cr3"
+    "image/x-adobe-dng"
+    "image/x-hasselblad-fff"
+    "image/x-nikon-nef"
+    "image/x-nikon-nrw"
+    "image/x-olympus-orf"
+    "image/x-pentax-pef"
+    "image/x-fuji-raf"
+    "image/x-panasonic-rw2"
+    "image/x-sinar-sti"
+    "image/bmp"
+    "image/vnd.ms-dds"
+    "image/x-farbfeld"
+    "image/vnd.microsoft.icon"
+    "image/jpeg"
+    "image/x-portable-bitmap"
+    "image/x-portable-graymap"
+    "image/x-portable-anymap"
+    "image/x-portable-pixmap"
+    "image/png"
+    "image/qoi"
+    "image/x-tga"
+    "image/tiff"
+    "image/webp"
+  ];
+in
 {
   # Single authoritative unfree allow-list (only one may be defined per host).
   # Listing steam here only permits it — nothing installs it on the laptops.
@@ -37,17 +70,14 @@
       # merle ships no .desktop file. merle-view takes exactly one path, hence %f.
       desktopEntries.merle-view = {
         name = "merle";
-        genericName = "RAW Photo Viewer";
+        genericName = "Photo Viewer";
         exec = "merle-view %f";
         terminal = false;
         categories = [
           "Graphics"
           "Viewer"
         ];
-        mimeType = [
-          "image/x-canon-cr2"
-          "image/x-canon-cr3"
-        ];
+        mimeType = merleMimeTypes;
       };
 
       # Declarative mimeapps.list. force replaces the file that apps used to edit
@@ -57,22 +87,14 @@
         enable = true;
         defaultApplications =
           lib.genAttrs [
-            "image/png"
-            "image/jpeg"
             "image/gif"
-            "image/webp"
-            "image/bmp"
-            "image/tiff"
             "image/svg+xml"
             "image/avif"
             "image/heif"
             "image/jxl"
-            "image/qoi"
-            "image/x-adobe-dng"
           ] (_: "imv.desktop")
+          // lib.genAttrs merleMimeTypes (_: "merle-view.desktop")
           // {
-            "image/x-canon-cr2" = "merle-view.desktop";
-            "image/x-canon-cr3" = "merle-view.desktop";
             "application/pdf" = "org.pwmt.zathura.desktop";
             "application/zip" = "thunar.desktop";
             "x-scheme-handler/discord" = "vesktop.desktop";
