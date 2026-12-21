@@ -216,12 +216,6 @@ in
           }
         );
 
-    # `t`: Jira tickets worked by background Claude agents in LIS worktrees
-    # (ticket skill + the repo's local `wt` hooks): t start|list|attach|cd|plan|
-    # mr|logs|done|discard, with completions. `t help` lists them.
-    xdg.configFile."fish/functions/t.fish".source = ./fish/t.fish;
-    xdg.configFile."fish/completions/t.fish".source = ./fish/t-completions.fish;
-
     # Every commit on this machine, personal repos included, uses the work address.
     local.git.email = "daniel.mauderer@medicalvalues.de";
 
