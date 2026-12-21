@@ -844,6 +844,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_6": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixvim": {
       "inputs": {
         "flake-parts": "flake-parts",
@@ -985,6 +1001,7 @@
         "stylix": "stylix",
         "tiny-code-action": "tiny-code-action",
         "weather-station-wrapper": "weather-station-wrapper",
+        "yaam": "yaam",
         "zen-browser": "zen-browser"
       }
     },
@@ -1261,6 +1278,25 @@
         "owner": "hyprwm",
         "repo": "xdg-desktop-portal-hyprland",
         "type": "github"
+      }
+    },
+    "yaam": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_6"
+      },
+      "locked": {
+        "lastModified": 1797849757,
+        "narHash": "sha256-cdd8c1LWuoZkyq7V4GAH9+LggzhHN0L0Fp/USY8DTgY=",
+        "ref": "main",
+        "rev": "6aa81e79dd2ff0845be144ac034a3aa1b3d3a0cf",
+        "revCount": 75,
+        "type": "git",
+        "url": "file:///home/maudi/git/yaam"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "file:///home/maudi/git/yaam"
       }
     },
     "zen-browser": {

@@ -1,6 +1,6 @@
 ---
 name: ticket
-description: Work a Jira ticket end-to-end in the laboratory-information-system (LIS) repo - read the issue via the Atlassian MCP, name the branch, read the engineering handbook and the code, write a plan and wait for approval, then implement, test, check, push and open a draft GitLab MR. Runs inside a per-ticket `wt` worktree, usually started in the background by the fish function `t start DEV-1234`. Use whenever the user says `/ticket DEV-1234`, "work on DEV-1234", "pick up this ticket", "implement DEV-1234", or pastes a Jira key/link and wants it done in LIS. Also use to resume a ticket in an existing ticket worktree ("continue the ticket", "plan approved, go"). Not for reviewing MRs (code-review), fixing review comments (fix-mr-comments) or fixing CI (fix-pipeline).
+description: Work a Jira ticket end-to-end in the laboratory-information-system (LIS) repo - read the issue via the Atlassian MCP, name the branch, read the engineering handbook and the code, write a plan and wait for approval, then implement, test, check, push and open a draft GitLab MR. Runs inside a per-ticket `wt` worktree, usually started in the background from yaam (`yaam DEV-1234`, or `n` in its dashboard). Use whenever the user says `/ticket DEV-1234`, "work on DEV-1234", "pick up this ticket", "implement DEV-1234", or pastes a Jira key/link and wants it done in LIS. Also use to resume a ticket in an existing ticket worktree ("continue the ticket", "plan approved, go"). Not for reviewing MRs (code-review), fixing review comments (fix-mr-comments) or fixing CI (fix-pipeline).
 ---
 
 # Work a Jira ticket in LIS
@@ -17,7 +17,7 @@ code-review → push + draft MR → report.**
 
 ## 0. Where you are
 
-The user starts this skill with `t start DEV-1234`, which runs
+The user starts this skill from yaam (`yaam DEV-1234`, or `n` in its dashboard), which runs
 `claude -w <branch> --bg --model fable --effort max "/ticket DEV-1234"` from the
 main checkout. A WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) has already set up:
 
@@ -51,7 +51,7 @@ procedure out again:
 
 **Check first:** `.env` contains a line starting with `# wt: copied from`. If it
 doesn't, you're not in a `wt` worktree (e.g. someone ran `/ticket` in the main
-checkout). Stop and tell the user to start the ticket with `t start <KEY>`. Working in
+checkout). Stop and tell the user to start the ticket with `yaam <KEY>`. Working in
 the main checkout would share its database and branch with the user.
 
 **The rules of this environment** (each one exists because breaking it hits
@@ -72,8 +72,8 @@ another agent or the user):
 - Don't run `npm install <pkg>` unless the approved plan adds a dependency; it
   changes `package-lock.json` for the MR.
 
-**Models and effort.** This session runs on fable/max (`t start -m/-e` can
-override that). `t` also sets `CLAUDE_CODE_SUBAGENT_MODEL=opus` as a fallback.
+**Models and effort.** This session runs on fable/max (the repo's `start` command in the yaam
+config). yaam also sets `CLAUDE_CODE_SUBAGENT_MODEL=opus` as a fallback.
 The user wants every subagent you spawn on **opus**, with the effort chosen per
 task. So on every Agent call, pass `model: "opus"` and an `effort` from this
 table (the user asks for this explicitly):
@@ -93,7 +93,7 @@ and ignores `model`.
 Use the Atlassian MCP: `getAccessibleAtlassianResources` for the cloud id, then
 `getJiraIssue` for the key. If the MCP isn't signed in, a sign-in from another
 window doesn't reach this background session. End with
-`needs input: <KEY> Atlassian MCP not signed in - run /mcp in this session (t attach <KEY>)`
+`needs input: <KEY> Atlassian MCP not signed in - run /mcp in this session (attach it in yaam)`
 and wait. Read the summary, description, issue type, status,
 acceptance criteria, comments (requirements often get refined there), sub-tasks,
 parent/epic and linked issues. Attachments and screenshots in the description
@@ -135,7 +135,7 @@ characters, e.g. `DEV-5776/change-disabled-background`.
 
 - If the current branch already starts with `<KEY>/`, keep it: it's a resumed
   ticket.
-- If the current branch is the bare key (fresh start from `t start`) and has no
+- If the current branch is the bare key (fresh start from yaam) and has no
   upstream (`git rev-parse --abbrev-ref @{u}` exits 128; that's the expected
   answer, not an error), rename it:
   `git branch -m <KEY>/<slug>`. Renaming is safe: the worktree's DB names are
@@ -162,7 +162,7 @@ wouldn't expect them.
 ## 4. Plan, then stop
 
 The plan lives **outside the worktree**, in `~/tickets/`: the user reads it
-without switching into the worktree, it outlives the worktree (`t done`), and it
+without switching into the worktree, it outlives the worktree (`d` in yaam), and it
 doesn't dirty it. In order: write the plan, have it critiqued, publish it as a
 page, stop.
 
@@ -259,7 +259,7 @@ The status sentence goes into the page header, e.g. `Waiting for review.` or
 contents list and the `Q<n>` question tags.
 
 - **First publish:** publish the `.html`, then add `Plan page: <url>` as the
-  first line after the title in the `.md` (`t plan` and `t list` read it there).
+  first line after the title in the `.md` (yaam shows it in the details and opens it on `p`).
 - **Revision in the same session:** edit both files and republish the same
   `file_path`. The URL stays the same.
 - **Revision in a resumed session:** the session has neither read nor published
@@ -283,7 +283,7 @@ a notification) instead of a dimmed "Idle", and puts the link there. If the
 publish failed, put the `.md` path in its place and say why the page failed.
 
 Approval to write code counts only when the user gives it in this session
-(`claude attach` / `t attach`), possibly with changes or answers. Don't edit
+(`claude attach`, or `⏎` in yaam), possibly with changes or answers. Don't edit
 source files before that. Exploring and reading are fine; writing code before
 the plan is approved wastes work if the approach changes, and the user chose this
 checkpoint on purpose.
@@ -429,9 +429,9 @@ infra down, MCP notices). Update `~/tickets/<KEY>-plan.md` with a "Status" line
 (MR link, what's left) so a later session can see where things stand. Republish
 the page only if the plan itself changed.
 
-Remind the user to clean up once the MR is merged: `t done <KEY>`. It checks that
+Remind the user to clean up once the MR is merged: `d` on the item in yaam. It checks that
 the MR is merged at exactly this HEAD and the worktree is clean, then removes the
-session, the worktree, its DBs and the local branch. `t list` shows all tickets.
+session, the worktree, its DBs and the local branch. The yaam dashboard shows all tickets.
 
 ## Resuming
 

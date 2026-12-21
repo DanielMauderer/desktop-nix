@@ -266,7 +266,7 @@ const page = `<title>${escapeHtml(key)} ${escapeHtml(pageName)}</title>
   <main>
 ${html}
   </main>
-  <footer>Source of truth: <code>~/tickets/${escapeHtml(key)}-plan.md</code>. Answer the open questions in the session (<code>t attach ${escapeHtml(key)}</code>), for example “Q2: …”.</footer>
+  <footer>Source of truth: <code>~/tickets/${escapeHtml(key)}-plan.md</code>. Answer the open questions in the session (attach ${escapeHtml(key)} in yaam), for example “Q2: …”.</footer>
 </div>
 `;
 

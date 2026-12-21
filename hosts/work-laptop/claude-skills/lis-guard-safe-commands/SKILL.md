@@ -1,6 +1,6 @@
 ---
 name: lis-guard-safe-commands
-description: Command shapes that the worktree guard of a background (`claude -w --bg`, `t start`) session accepts in the laboratory-information-system (LIS) repo and its `.claude/worktrees/*` ticket worktrees, plus fixed paths and missing tools on this machine. Load before running git, glab, git-spice or shell commands in a LIS ticket worktree, or after a command was refused by the guard. Also says what to use instead of python3, which does not exist here.
+description: Command shapes that the worktree guard of a background (`claude -w --bg`, started from yaam) session accepts in the laboratory-information-system (LIS) repo and its `.claude/worktrees/*` ticket worktrees, plus fixed paths and missing tools on this machine. Load before running git, glab, git-spice or shell commands in a LIS ticket worktree, or after a command was refused by the guard. Also says what to use instead of python3, which does not exist here.
 user-invocable: false
 ---
 

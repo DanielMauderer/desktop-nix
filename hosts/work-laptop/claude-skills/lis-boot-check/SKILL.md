@@ -1,6 +1,6 @@
 ---
 name: lis-boot-check
-description: Prove that a LIS NestJS app (worker, backend, order-intelligence-connector, device-gateway) still boots after module, provider, DI, consumer or config changes, by starting it once with a time limit on an isolated RabbitMQ vhost and reading the log for "successfully started" or a Nest DI error, then stopping it. Load when a change touches NestJS module wiring, providers, AMQP consumers or env config in the laboratory-information-system repo and specs alone can't show the app starts, or when Daniel asks "does it still start?". Not for serving the app to click through (that's `t serve`).
+description: Prove that a LIS NestJS app (worker, backend, order-intelligence-connector, device-gateway) still boots after module, provider, DI, consumer or config changes, by starting it once with a time limit on an isolated RabbitMQ vhost and reading the log for "successfully started" or a Nest DI error, then stopping it. Load when a change touches NestJS module wiring, providers, AMQP consumers or env config in the laboratory-information-system repo and specs alone can't show the app starts, or when Daniel asks "does it still start?". Not for serving the app to click through (that's `direnv exec . just serve` in the worktree).
 user-invocable: false
 ---
 
@@ -44,7 +44,7 @@ time-limited start does.
    ```
    Run it as a background command. Same for `backend:dev` with `PORT=3792`
    (`.cache/boot-backend.log`). Redis db 14 keeps BullMQ jobs away from db 0
-   (main). `t serve` may use any of 1–15, so check `podman exec lis_redis_1 redis-cli -n 14 dbsize`
+   (main). `just serve` may use any of 1–15, so check `podman exec lis_redis_1 redis-cli -n 14 dbsize`
    is 0 first, or pick another empty one.
 3. Wait for the outcome instead of sleeping a fixed time. Use a Monitor or
    until-loop on:

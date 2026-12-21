@@ -181,13 +181,34 @@ under them. Do it in a scratch checkout instead:
      `GIT_EDITOR=true git-spice -C <scratch> rebase continue --no-prompt`.
    - Merge commits from earlier merge-ups are dropped, and a fix that came in
      through them is skipped as already applied. The history becomes linear.
-5. Compare each part's new diffstat with the saved one. Only files with a
-   resolved conflict may differ. The guard refuses shell loops and process
-   substitution, so compare with a small node script.
-6. Verify each touched part in detached checkouts of the scratch.
+   - After merge-ups, git-spice's recorded base of a part is older than its
+     parent's tip, so the restack also replays the parent's commits that came
+     in through the merges (`rebase-merge/git-rebase-todo` of the scratch shows
+     them). Most drop as already applied. One that conflicts with the part's
+     own change (seen 2026-12-11: a doc comment both had changed) is already in
+     the new base: `git checkout --ours <file>`, check `git diff HEAD` is
+     empty, `git rebase --skip`. git-spice then reports "no rebase in progress"
+     on `rebase continue`; run `upstack restack --branch <next part>` instead.
+5. Check that nothing got lost or added: each restacked part's tree must equal
+   its old tree merged onto the new main,
+   `git merge-tree --write-tree origin/main <old part sha>` against
+   `git diff --stat <that tree> <part>`. The guard refuses shell loops and
+   process substitution, so loop in a small node script (job tmp dir).
+6. Verify each part in detached checkouts of the scratch: both typechecks and
+   the specs of its modules, at every part's tip, not only the top. A replay
+   without conflicts can still break a part: on 2026-12-11 a fix in part 5 used
+   a spec fixture that part 7's first commit renames, and git merged it
+   cleanly. Fold such an adaptation into the replayed commit that needs it
+   (`git commit --fixup=<sha>`, `git rebase --autosquash <parent part>`).
+   - If `npm ci` in the scratch gets 404 "Project not found" or 401 from the
+     GitLab npm registry, the token in `/run/secrets/npmrc` has expired
+     (`npm view @medicalvalues/better-logging versions` shows 401). Tell
+     Daniel; for the checks, link the served `node_modules` (never run npm
+     through the link) and take a baseline at the restacked top before any
+     fix, because main's new packages are missing from it.
 7. Remove the scratch: first the `.env` link, then `git worktree remove --force`.
 8. Leave the served worktree detached. Daniel stops mprocs, switches to the
-   branch, runs `npm ci`, adds the Sass wrapper and starts `t serve` again.
+   branch, runs `npm ci`, adds the Sass wrapper and starts `just serve` again.
 9. Give the leases bottom-up, and suggest spacing the pushes: seven pipelines
    at once got memory-killed.
 

@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 let
@@ -73,7 +74,120 @@ in
         paths = [ pkgs.git-spice ];
         postBuild = "ln -s gs $out/bin/git-spice";
       })
+      inputs.yaam.packages.${pkgs.stdenv.hostPlatform.system}.default
     ];
+
+    # yaam: dashboard of the LIS tickets in flight (worktree, Claude session,
+    # MR stack) and their lifecycle: `yaam`, or `yaam <KEY>` to start a ticket.
+    # Commands are argv arrays; {key}, {branch}, … are yaam's placeholders.
+    xdg.configFile."yaam/config.toml".source = (pkgs.formats.toml { }).generate "yaam-config.toml" {
+      attach_escape = "ctrl-\\";
+      next_waiting = "alt-n";
+      refresh_seconds = 30;
+      repo = [
+        {
+          name = "lis";
+          path = "~/git/laboratory-information-system";
+          worktree_dir = ".claude/worktrees";
+          key_pattern = "^[A-Z][A-Z0-9]+-[0-9]+";
+          forge = "gitlab";
+          plan_file = "~/tickets/{key}-plan.md";
+          env.CLAUDE_CODE_SUBAGENT_MODEL = "opus";
+          start = [
+            "claude"
+            "-w"
+            "{branch}"
+            "--bg"
+            "--model"
+            "fable"
+            "--effort"
+            "max"
+            "/ticket {key}"
+          ];
+          start_adhoc = [
+            "claude"
+            "-w"
+            "{branch}"
+            "--bg"
+            "--model"
+            "fable"
+            "--effort"
+            "max"
+            "{prompt}"
+          ];
+          # No --model/--effort: the session keeps its own, flags start a copy.
+          resume = [
+            "claude"
+            "--resume"
+            "{session}"
+            "--bg"
+          ];
+          start_here = [
+            "claude"
+            "--bg"
+            "--model"
+            "fable"
+            "--effort"
+            "max"
+            "{prompt}"
+          ];
+          # The repo's wt hook also drops the worktree's databases.
+          remove_worktree = [
+            "direnv"
+            "exec"
+            "."
+            "wt"
+            "rm"
+            "{slug}"
+          ];
+          restack = [
+            [
+              "gs"
+              "repo"
+              "sync"
+              "--no-prompt"
+            ]
+            [
+              "gs"
+              "branch"
+              "restack"
+              "--no-prompt"
+            ]
+          ];
+          retarget = [
+            [
+              "gs"
+              "repo"
+              "sync"
+              "--no-prompt"
+            ]
+            [
+              "gs"
+              "branch"
+              "onto"
+              "{target}"
+              "--no-prompt"
+            ]
+            [
+              "glab"
+              "mr"
+              "update"
+              "{branch}"
+              "--target-branch"
+              "{target}"
+            ]
+          ];
+          restack_prompt = "The restack of {branch} onto {target} stopped on conflicts. Resolve them and continue the rebase with `gs rebase continue`.";
+          restack_resume = [
+            "claude"
+            "--resume"
+            "{session}"
+            "--bg"
+            "{prompt}"
+          ];
+        }
+      ];
+    };
 
     # Personal GitLab-workflow Claude skills. fix-* work in any work repo;
     # ticket and the lis-* reference skills (loaded by agents, not typed) are
