@@ -186,6 +186,31 @@ in
             "{prompt}"
           ];
         }
+        # yaam itself: no tickets, so ad-hoc sessions only.
+        {
+          name = "yaam";
+          path = "~/git/yaam";
+          worktree_dir = ".claude/worktrees";
+          forge = "github";
+          start_adhoc = [
+            "claude"
+            "-w"
+            "{branch}"
+            "--bg"
+            "{prompt}"
+          ];
+          resume = [
+            "claude"
+            "--resume"
+            "{session}"
+            "--bg"
+          ];
+          start_here = [
+            "claude"
+            "--bg"
+            "{prompt}"
+          ];
+        }
       ];
     };
 
