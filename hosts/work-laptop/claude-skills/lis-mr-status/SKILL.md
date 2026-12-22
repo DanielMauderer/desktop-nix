@@ -53,6 +53,11 @@ glab api "projects/:id/merge_requests/<iid>/discussions?per_page=100" | jq '[.[]
 - Is a finding fixed on another branch of the stack? `git show origin/<branch>:<file>`.
 - The bot reviews after each push and when the MR is marked ready; new threads
   appear within minutes. Re-read after pushing a fix.
+- After a fix it reviews again once the pipeline of the push has finished
+  (seen 2026-12-22: about 12 minutes after the push). It resolves its own
+  thread with a reply "Fixed in `<sha>`" when it accepts the fix, and its new
+  main note lists what is fixed, still open and new. So after a fix only the
+  threads it left open need Daniel.
 
 Agents never reply, resolve or approve on GitLab unless Daniel explicitly asks.
 

@@ -140,6 +140,16 @@ in
             "rm"
             "{slug}"
           ];
+          # `w`: an MR of a stack in its own worktree (wt new <branch> <name>).
+          add_worktree = [
+            "direnv"
+            "exec"
+            "."
+            "wt"
+            "new"
+            "{branch}"
+            "{slug}"
+          ];
           restack = [
             [
               "gs"

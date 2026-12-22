@@ -376,6 +376,13 @@ For more than one slice, submit the stack as the `lis-mr-stack` skill says
 (part B) instead of the single `glab mr create` below. The description template
 and the assignee and reviewer rules are the same per MR.
 
+Once the whole stack is submitted and every branch is pushed, let go of the
+branches: `git switch --detach` (same commit, no files change). A branch can be
+checked out in one worktree only, and yaam's `w` gives each MR of the stack its
+own worktree and session; this worktree stays the ticket's home in yaam, for
+planning and questions across the stack. Say so in the report. A single MR
+keeps its branch checked out.
+
 For a UI change the MR needs a screenshot (handbook `merge-requests.md`;
 reviewers ask for it). Render the component in a headless browser as the memory
 "Look at a LIS component in a headless browser" describes, save the PNG to
@@ -432,6 +439,8 @@ the page only if the plan itself changed.
 Remind the user to clean up once the MR is merged: `d` on the item in yaam. It checks that
 the MR is merged at exactly this HEAD and the worktree is clean, then removes the
 session, the worktree, its DBs and the local branch. The yaam dashboard shows all tickets.
+For a stack: `d` on each MR's own worktree once it is merged, and `D` on the
+ticket's (detached) worktree once all are; it deletes no branch.
 
 ## Resuming
 
@@ -439,5 +448,8 @@ If invoked in a worktree where work already exists, find out where you are
 before doing anything: `~/tickets/<KEY>-plan.md` (also `.cache/ticket/<KEY>-plan.md`,
 where older runs kept it), `git log origin/main..HEAD`,
 `git status`, and `glab mr list --source-branch "$(git branch --show-current)"`.
+A detached HEAD means the stack was submitted and handed off (step 7): read the
+stack's MRs with `lis-mr-status`, and check `git worktree list` for MRs that
+have a worktree of their own before switching to one of their branches.
 Continue from the right step. An existing plan without an approval in this
 conversation still needs the user's OK before you write code.

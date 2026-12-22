@@ -97,6 +97,23 @@ glab mr update <iid> --description "$(cat .cache/ticket/<KEY>-mr-<n>.md)"
    Resolve conflicts with `lis-resolve-merge-conflict`. Run the specs of the
    touched module on each level before pushing.
 
+#### When MRs have worktrees of their own
+
+After submitting, the ticket's worktree is detached and yaam's `w` may have
+given MRs their own worktree and session (`.claude/worktrees/<branch slug>-mr`).
+Git refuses to switch to a branch that is checked out in another worktree, so
+first run `git worktree list`:
+
+- A fix for an MR whose branch has its own worktree belongs to the session
+  there. Don't switch to it or commit to it from here; say which MR it is.
+- In an MR's own worktree, commit and push the fix on its branch as above. To
+  carry it up, the next branch up is merged where that branch is checked out:
+  in its own worktree (its session, or Daniel) with
+  `git merge --no-edit <branch below>`, or, when it has none, here with the
+  usual `git switch`/`git merge`, then switch back to this worktree's branch.
+  Never leave this worktree on another MR's branch.
+- Report which levels are carried up and which are left for another worktree.
+
 Committing and pushing still needs Daniel's OK per request. When asked, he has
 so far always chosen "commit and update the stack", so offer that first.
 
