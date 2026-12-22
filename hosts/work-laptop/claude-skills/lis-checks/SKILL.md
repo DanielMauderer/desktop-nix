@@ -32,6 +32,32 @@ already has it.
 Write long output to a log under `.cache/` (ignored) and read the relevant part
 from there, rather than piping the whole run into the context.
 
+**Run them at the same time, in the background.** `check`, `frontend:build`,
+a spec run and the migration check each take one to four minutes and don't
+need each other's results. Start them as background commands, each into its own
+log, keep working, and read the logs when they report back. Two limits:
+
+- **One spec run per test DB prefix at a time.** Parallel runs keep their own
+  database clones (`TEST_DB_RUN_ID`), but share the template database named by
+  `POSTGRES_TEST_DB_PREFIX`, which every run recreates at its start. A second
+  run at the same time needs its own prefix in the environment: the
+  worktree's own prefix (from `.env`) plus `-p<n>`, e.g.
+  `POSTGRES_TEST_DB_PREFIX=lis-test-1a2b3c4d-p2 direnv exec . npx vitest run …`.
+  `wt rm` (yaam's `d`/`D`) drops every database named `<prefix>-*`, so these
+  are cleaned up with the worktree; any other name is left behind.
+  The device-gateway template is not covered: `apps/device-gateway/test-db-config.ts`
+  hard-codes `device-gateway-test` (the `DEVICE_GATEWAY_TEST_DB_PREFIX` that
+  `wt` sets is never read), and every run's global setup recreates it, in
+  every worktree. Run gateway specs (`apps/device-gateway/`) one at a time,
+  and rerun a gateway DB failure from a parallel run on its own before
+  calling it yours. `check` and
+  `frontend:build` use no database and can run next to any spec run.
+- **Other revisions in scratch worktrees, not by switching.** To check several
+  branches (the parts of a stack), give each its own scratch worktree
+  (`lis-scratch-worktree`, each run with its own prefix) and run them all at once.
+  `git checkout <part> && typecheck`, part after part, in one worktree is
+  what made past stack verifications take the longest.
+
 ## Known noise (not your failure)
 
 - **typos on untouched files.** Compare against your own files only:

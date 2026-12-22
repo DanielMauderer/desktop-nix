@@ -17,9 +17,17 @@ code-review → push + draft MR → report.**
 
 ## 0. Where you are
 
-The user starts this skill from yaam (`yaam DEV-1234`, or `n` in its dashboard), which runs
-`claude -w <branch> --bg --model fable --effort max "/ticket DEV-1234"` from the
-main checkout. A WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) has already set up:
+The user starts this skill from yaam (`yaam DEV-1234`, or `n` in its
+dashboard) as a background session in a worktree of its own. **Load the `yaam`
+skill** for how yaam sees this worktree: its role in a stack, branches checked
+out elsewhere, the plan file's `Plan page:` line, the `needs input:` last line
+and what `d`/`D` do. This skill doesn't repeat it. The session's context
+starts with a `yaam:` block (the session-start hook runs `yaam context`):
+branch, ticket, role, stopped rebase, plan file and the ticket's other
+worktrees. Trust it over guessing. If your context has no `yaam:` block, run
+`yaam context` first.
+
+A WorktreeCreate hook (`wt`, local-only, in `<main>/.dev/wt.sh`) has already set up:
 
 - this worktree under `<main>/.claude/worktrees/<slug>`, branched off `origin/main`
   (or the ticket's existing branch),
@@ -84,9 +92,44 @@ table (the user asks for this explicitly):
 | Broad Explore sweep (naming conventions, all callers, similar modules) | `medium` |
 | Analyse tricky logic: validation rules, state machines, retries, data migrations | `high` |
 | Plan critique (step 4), or a data-safety question | `xhigh` |
+| Implement a work package of the approved plan (step 5) | `high` |
 
 Never spawn `fork` subagents. A fork always inherits this session's fable/max
 and ignores `model`.
+
+**Work in parallel.** You are the coordinator of this ticket, not its only
+worker. Past runs did almost everything themselves, in sequence: one subagent
+per ticket (the critic), about a thousand shell calls in one ever-growing
+context, and every check waited for in the foreground. A four-hour ticket spent
+most of its time waiting on things that didn't depend on each other. Before
+each step, ask what in it is independent, and start that at once:
+
+- **Several subagents in one message.** Independent reads, sweeps and work
+  packages go out together, in a single reply with several Agent calls, not one
+  after the other. Give each a narrow brief (what to find or build, which
+  files are its own, what it must not touch) and keep for yourself what needs
+  the whole picture: decisions, integration, commits, the plan.
+- **Long commands in the background.** `check`, `frontend:build`, spec runs
+  and migration checks take one to four minutes each. Start them with
+  `run_in_background: true`, keep working (read your diff, write the MR text,
+  start the code review), and read their logs once they report back. Don't
+  `sleep` to wait for them.
+- **One spec run per test DB prefix at a time.** Concurrent vitest runs share
+  the template database of `POSTGRES_TEST_DB_PREFIX`, which each run recreates
+  at its start; a second concurrent run gets the worktree's prefix plus `-p<n>`
+  (`lis-checks`). Gateway specs share one template across all worktrees: run
+  them one at a time.
+  `check` and the frontend build use no database and can run next to a spec
+  run. For several revisions at once (the parts of a stack), use a scratch
+  worktree per revision (`lis-scratch-worktree`).
+- **Never switch this worktree's branch to verify something.** `git checkout
+  <part> && typecheck`, part after part, serialises everything and can't run
+  next to anything else. Check a part in a scratch worktree instead.
+- **Subagents share this worktree.** Give two subagents that edit at the same
+  time disjoint files, and let none of them commit, switch branches, rebase,
+  run specs, `fmt` (formats the whole repo) or `typecheck`/`check` (concurrent
+  incremental tsc races on its build info): you do that once their work is in.
+  They may run prettier and oxlint on their own files.
 
 ## 1. Read the ticket
 
@@ -116,6 +159,11 @@ the bigger picture before you decide what this ticket covers:
 - **Own sub-tasks**, if this ticket is itself a parent: read them, since they
   may define the ticket better than its own description.
 - **Linked issues**: skim enough to know how they relate.
+
+Once you have the ticket itself, these reads don't depend on each other: send
+the calls for the parent, the sibling search, the own sub-tasks and the linked
+issues in one message. Start the handbook fetch of step 3 in the same message;
+it needs nothing from Jira.
 
 Don't work the parent or the siblings. When it isn't clear whether something
 belongs to this ticket or a sibling, make it an open question rather than
@@ -154,10 +202,17 @@ wouldn't expect them.
    the example module that matches what you'll build. If the fetch fails, use
    the last fetched `origin/main` and say so.
 3. The code the ticket touches: the feature module, its tests, the entities, the
-   contracts in `lis-contracts/`, the frontend pages. Use Explore subagents for
-   broad searches if that helps (opus, effort from the table in step 0). The
-   handbook wins over nearby legacy code: when existing code contradicts it,
-   follow the handbook for the parts you change.
+   contracts in `lis-contracts/`, the frontend pages. The handbook wins over
+   nearby legacy code: when existing code contradicts it, follow the handbook
+   for the parts you change.
+
+Read 1 and 2 yourself: they shape every decision. Hand the code survey of 3 to
+Explore subagents, one per area the ticket touches (e.g. the backend module and
+its callers, the contracts and the adapters that use them, the frontend pages),
+all in one message, while you read the rules. Ask each for the files, the
+patterns they follow and the places a change would ripple to, with paths and
+line numbers, not for file dumps. Then read the few files the plan hinges on
+yourself.
 
 ## 4. Plan, then stop
 
@@ -167,7 +222,9 @@ doesn't dirty it. In order: write the plan, have it critiqued, publish it as a
 page, stop.
 
 **Write** `~/tickets/<KEY>-plan.md`, the source of truth for you and for
-resuming. Number the open questions so the user can answer "Q2: …". Structure:
+resuming. Number the open questions so the user can answer "Q2: …". Write it
+once, then change it with edits: a past run rewrote the whole file four times.
+Structure:
 
 ```markdown
 # <KEY>: <summary>
@@ -201,6 +258,12 @@ tests only for what the protocol adds, factories for entities).
 Rough estimate of added lines (excluding package-lock.json and YAML). Over ~1000,
 propose slices (contracts first, refactoring first, or behind a feature flag) and say
 that this run implements part 1 only.
+
+## Work packages
+The implementation cut into packages that can be built at the same time, each
+with its files and what it waits for, e.g. "A contracts and entity (none) →
+B service and its specs (A) ∥ C frontend page (A)". Packages that run at the
+same time own disjoint files. Say which ones you'll hand to subagents (step 5).
 
 ## How to test (draft)
 Step-by-step for a human running the app, as it will appear in the MR.
@@ -278,9 +341,8 @@ the terminal. The last line of the reply must be, on its own line:
 needs input: <KEY> plan ready for review: <plan page url>
 ```
 
-That line turns the session into "Needs input" in `claude agents` (yellow, with
-a notification) instead of a dimmed "Idle", and puts the link there. If the
-publish failed, put the `.md` path in its place and say why the page failed.
+(Why that line: the `yaam` skill, "Stopping for the user".) If the publish
+failed, put the `.md` path in its place and say why the page failed.
 
 Approval to write code counts only when the user gives it in this session
 (`claude attach`, or `⏎` in yaam), possibly with changes or answers. Don't edit
@@ -293,6 +355,17 @@ answers change the approach a lot, republish, end with a new `needs input:` line
 and stop again.
 
 ## 5. Implement
+
+Build from the plan's work packages. Do the first package that others wait for
+(usually contracts and entities) yourself, commit it, then hand the packages
+that can run at the same time to subagents in one message (`model: "opus"`,
+`effort: "high"`, no isolation). Give each: the plan path and its package, the
+files it owns, the handbook pages that apply, the limits from step 0
+("Subagents share this worktree"), and that it reports the files it changed and
+anything it had to decide. While they work, take a package yourself or prepare
+the checks. Then read their diffs, format, commit each package as its own
+commit and run the checks once for all of them. A small ticket with one
+package is just built by you.
 
 - Follow the plan and the handbook. If you need to deviate from a **should**,
   note why (it goes into the MR). Don't deviate from a **must**; stop and ask.
@@ -332,6 +405,14 @@ and stop again.
 Run these and fix failures caused by your change. The `lis-checks` skill has
 the exact commands and the known noise. Don't re-derive it.
 
+They don't wait for each other. Commit first, then start `check`, the frontend
+build (if templates changed) and the spec run in the background at once, each
+into its own log; start the migration check after the spec run, since both
+use the database. While they run, read your own diff and start the code review
+(both below). For a stack, verify each part in its own scratch worktree
+(`lis-scratch-worktree`), all parts at once, instead of checking the parts out
+here one after another.
+
 - `direnv exec . check > .cache/check.log 2>&1`: typos, oxlint, prettier,
   typecheck and eslint in parallel. If `typos` fails only on files you didn't
   touch, that's pre-existing; say so, don't fix unrelated files.
@@ -353,8 +434,8 @@ the exact commands and the known noise. Don't re-derive it.
   rules, like the review bot will: layers, naming, repository rules, test
   structure, no `.env`/secrets, no edited merged migration, contracts compatible.
   Fix what you find.
-- Then get an independent review: commit everything, and invoke the
-  `code-review` skill with the Skill tool and args `high <current branch>`. It
+- Get an independent review while the checks run: with everything committed,
+  invoke the `code-review` skill with the Skill tool and args `high <current branch>`. It
   reviews the whole branch against main and reads the code without your context.
   Use exactly `high`: the user doesn't want `max` or `ultra` here, and no
   `--comment`/`--fix`. For each finding, check it against the code:
@@ -376,12 +457,11 @@ For more than one slice, submit the stack as the `lis-mr-stack` skill says
 (part B) instead of the single `glab mr create` below. The description template
 and the assignee and reviewer rules are the same per MR.
 
-Once the whole stack is submitted and every branch is pushed, let go of the
-branches: `git switch --detach` (same commit, no files change). A branch can be
-checked out in one worktree only, and yaam's `w` gives each MR of the stack its
-own worktree and session; this worktree stays the ticket's home in yaam, for
-planning and questions across the stack. Say so in the report. A single MR
-keeps its branch checked out.
+Once the whole stack is submitted and every branch is pushed, detach this
+worktree (`git switch --detach`): it stays the ticket's home, and each MR can
+get its own worktree and session with `w` (the `yaam` skill, "Roles of a
+worktree in a stack"). Say so in the report. A single MR keeps its branch
+checked out.
 
 For a UI change the MR needs a screenshot (handbook `merge-requests.md`;
 reviewers ask for it). Render the component in a headless browser as the memory
@@ -436,20 +516,18 @@ infra down, MCP notices). Update `~/tickets/<KEY>-plan.md` with a "Status" line
 (MR link, what's left) so a later session can see where things stand. Republish
 the page only if the plan itself changed.
 
-Remind the user to clean up once the MR is merged: `d` on the item in yaam. It checks that
-the MR is merged at exactly this HEAD and the worktree is clean, then removes the
-session, the worktree, its DBs and the local branch. The yaam dashboard shows all tickets.
-For a stack: `d` on each MR's own worktree once it is merged, and `D` on the
-ticket's (detached) worktree once all are; it deletes no branch.
+Remind the user to clean up once the MR is merged: `d` on the item in yaam
+(for a stack: `d` on each MR's own worktree once it is merged, `D` on the
+detached home once all are). Here `wt rm` also drops the worktree's databases.
 
 ## Resuming
 
 If invoked in a worktree where work already exists, find out where you are
-before doing anything: `~/tickets/<KEY>-plan.md` (also `.cache/ticket/<KEY>-plan.md`,
-where older runs kept it), `git log origin/main..HEAD`,
-`git status`, and `glab mr list --source-branch "$(git branch --show-current)"`.
-A detached HEAD means the stack was submitted and handed off (step 7): read the
-stack's MRs with `lis-mr-status`, and check `git worktree list` for MRs that
-have a worktree of their own before switching to one of their branches.
-Continue from the right step. An existing plan without an approval in this
+before doing anything. The `yaam:` block in your context already has the
+branch, the role, a stopped rebase, the plan file and the ticket's other
+worktrees. Add, in one message: the plan (also `.cache/ticket/<KEY>-plan.md`,
+where older runs kept it), `git log origin/main..HEAD`, `git status`, and the
+MR state with `lis-mr-status` (for a home, the whole stack). Never switch to a
+branch the block lists under the ticket's other worktrees. Continue from the
+right step. An existing plan without an approval in this
 conversation still needs the user's OK before you write code.

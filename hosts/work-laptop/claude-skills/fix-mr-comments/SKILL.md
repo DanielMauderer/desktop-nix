@@ -47,6 +47,9 @@ instead of working things out:
   pre-existing typos.
 - `lis-handbook`: the handbook in one call, when a fix touches its rules.
 - `lis-guard-safe-commands`: in a `.claude/worktrees/*` ticket worktree.
+- `yaam`: in such a worktree, for its role in the stack (home or an MR's own
+  worktree) and the branches checked out elsewhere; the `yaam:` block at the
+  start of the session says which.
 
 ## The core idea: triage into three buckets
 

@@ -10,6 +10,7 @@ let
   # secrets/work-laptop/*.yaml (INSTALL.md §2) — until then this box can't
   # decrypt them, and secret activation would fail.
   enrolled = true;
+  yaam = inputs.yaam.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   imports = [
@@ -74,7 +75,7 @@ in
         paths = [ pkgs.git-spice ];
         postBuild = "ln -s gs $out/bin/git-spice";
       })
-      inputs.yaam.packages.${pkgs.stdenv.hostPlatform.system}.default
+      yaam
     ];
 
     # yaam: dashboard of the LIS tickets in flight (worktree, Claude session,
@@ -187,7 +188,17 @@ in
               "{target}"
             ]
           ];
-          restack_prompt = "The restack of {branch} onto {target} stopped on conflicts. Resolve them and continue the rebase with `gs rebase continue`.";
+          restack_prompt = "The restack of {branch} onto {target} stopped on conflicts. Resolve them as the lis-resolve-merge-conflict skill says and continue the rebase with `gs rebase continue`.";
+          # `w` with an empty prompt: the new MR session learns its role and waits.
+          own_worktree_prompt = "This worktree is the own worktree of the MR of {branch} in the stack of {key}. Load the yaam and lis-mr-status skills, read this MR's review threads and pipeline, report what is open, and wait for instructions.";
+          # `c`: what I typed most into ended sessions, by name.
+          prompts = {
+            fix = "/fix-mr-comments";
+            ci = "/fix-pipeline";
+            stack = "Go through every MR of the stack of {key}: fix or answer all review comments (fix-mr-comments), carry the fixes up the stack (lis-mr-stack) and push. Ask me about anything that needs a decision.";
+            conflicts = "Resolve the conflicts in this worktree as the lis-resolve-merge-conflict skill says and finish the merge or rebase.";
+            main = "Bring {branch} up to date with main the way lis-mr-stack says for open MRs (merges only, no force-push), verify and push.";
+          };
           restack_resume = [
             "claude"
             "--resume"
@@ -220,6 +231,14 @@ in
             "--bg"
             "{prompt}"
           ];
+          # `c` on an ended session.
+          restack_resume = [
+            "claude"
+            "--resume"
+            "{session}"
+            "--bg"
+            "{prompt}"
+          ];
         }
       ];
     };
@@ -227,8 +246,16 @@ in
     # Personal GitLab-workflow Claude skills. fix-* work in any work repo;
     # ticket and the lis-* reference skills (loaded by agents, not typed) are
     # for LIS. Linked file by file (recursive) so ~/.claude/skills
-    # (claude.ai-synced skills) stays writable.
-    home.file =
+    # (claude.ai-synced skills) stays writable. Plus yaam's own skill (how to
+    # work in a yaam worktree), from the installed package so that it always
+    # matches the binary; ticket and the lis-* skills build on it.
+    home.file = {
+      ".claude/skills/yaam" = {
+        source = "${yaam}/share/yaam/skills/yaam";
+        recursive = true;
+      };
+    }
+    //
       lib.genAttrs'
         [
           "fix-pipeline"

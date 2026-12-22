@@ -7,5 +7,17 @@
   "effortLevel": "medium",
   "advisorModel": "opus",
   "theme": "dark",
-  "autoCompactEnabled": true
+  "autoCompactEnabled": true,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v yaam >/dev/null && yaam context; exit 0"
+          }
+        ]
+      }
+    ]
+  }
 }

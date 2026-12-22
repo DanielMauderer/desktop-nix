@@ -95,14 +95,17 @@ glab mr update <iid> --description "$(cat .cache/ticket/<KEY>-mr-<n>.md)"
    git push
    ```
    Resolve conflicts with `lis-resolve-merge-conflict`. Run the specs of the
-   touched module on each level before pushing.
+   touched module on each level before pushing. Do the merges first, then
+   verify the levels at the same time in scratch worktrees (`lis-checks`, "Run
+   them at the same time"), then push bottom-up.
 
 #### When MRs have worktrees of their own
 
 After submitting, the ticket's worktree is detached and yaam's `w` may have
 given MRs their own worktree and session (`.claude/worktrees/<branch slug>-mr`).
-Git refuses to switch to a branch that is checked out in another worktree, so
-first run `git worktree list`:
+The `yaam:` block at the start of the session lists the ticket's worktrees
+(the `yaam` skill explains the roles). Git refuses to switch to a branch that
+is checked out in another worktree, so when in doubt run `git worktree list`:
 
 - A fix for an MR whose branch has its own worktree belongs to the session
   there. Don't switch to it or commit to it from here; say which MR it is.
