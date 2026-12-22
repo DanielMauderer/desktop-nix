@@ -44,8 +44,19 @@ instead of working things out:
 - `lis-mr-stack`: the MR is part of a stack. Fixes go on the branch whose MR
   got the comment and are merged up the stack.
 - `lis-checks`: step 5. Use `check`, not `npm run precommit`, which stops at
-  pre-existing typos.
-- `lis-handbook`: the handbook in one call, when a fix touches its rules.
+  pre-existing typos. Verify within its **verification budget for review
+  fixes**: `check`, plus the specs of the touched modules, plus the migration
+  check and migrate if a migration changed. That replaces the repo-wide tests
+  that the repo's post-change-cleanup rule asks for. CI runs the full suite.
+- `lis-handbook`: read it **scoped**. Read README.md, `general-rules.md`, and
+  only the pages for the layers the fix changes (`repository.md` for an
+  entity or repository, `service.md`, and so on). Don't read the whole
+  handbook: it was read when the MR was written. Don't read other skills
+  "just in case"; load each one listed here only when its step comes up.
+- Containers: postgres on 9854, redis on 6136 and rabbitmq on 4949 normally
+  run (the `lis-services` user unit). If they don't respond, say so and stop
+  the DB-dependent steps. Don't start a private database, and don't make a
+  baseline run on main to explain the failures.
 - `lis-guard-safe-commands`: in a `.claude/worktrees/*` ticket worktree.
 - `yaam`: in such a worktree, for its role in the stack (home or an MR's own
   worktree) and the branches checked out elsewhere; the `yaam:` block at the
@@ -173,6 +184,14 @@ tests above. Before making any edits, if there are **ask-first** items, present
 them to the user together and wait for their decisions — don't start fixing and
 interrupt halfway. Something like: "Three comments need a call from you: …".
 Once they answer, fold their decisions into the auto-fix set.
+
+**Decisions already in the prompt.** The prompt may name a comment and the
+option for it, for example "fix F2 with the database constraint". That is the
+answer: don't ask again. If it scopes the work ("only F2", "only !1922"),
+triage only that. Don't go through the other MRs of the stack. If it says
+"commit and push when green", commit after step 5 passes and push without
+waiting for a "yes". In a stack, push the way `lis-mr-stack` says. Pushing still
+never writes anything else to GitLab.
 
 ### 4. Apply the fixes
 

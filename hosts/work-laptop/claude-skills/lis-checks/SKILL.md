@@ -58,6 +58,27 @@ log, keep working, and read the logs when they report back. Two limits:
   `git checkout <part> && typecheck`, part after part, in one worktree is
   what made past stack verifications take the longest.
 
+## Verification budget for review fixes
+
+This applies to fix-mr-comments, a fix on an open MR, and carrying a fix up a
+stack. The MR's pipeline runs the whole suite, so locally run only:
+
+1. `check` (all static checks).
+2. The specs of the modules the fix touches:
+   `direnv exec . npx vitest run <module dirs>`.
+3. If the fix adds or changes a migration or an entity, the pinned
+   `database:check-migration` from the table. Then apply it to the worktree's
+   dev DB: `direnv exec . wt db-ensure` the first time, otherwise
+   `direnv exec . npm run database:run-migration`.
+4. If it changes a template, `frontend:build`.
+
+Don't run the whole suite (`npm run test`, `just pipeline`) for a review fix.
+This is true even when the repo's post-change-cleanup rule asks for repo-wide
+tests on a `server/database/**` or migration change. Daniel decided this on
+2026-12-22, and CI is that run. Say in the report that the full suite was left
+to CI. If a fix's specs fail in a way that points elsewhere, run the wider set
+then, and say why.
+
 ## Known noise (not your failure)
 
 - **typos on untouched files.** Compare against your own files only:
@@ -74,6 +95,11 @@ log, keep working, and read the logs when they report back. Two limits:
   their host ports. Don't start or recreate them from a worktree. Tell Daniel.
   The fix is `podman compose` from the **main checkout** with its
   `docker-compose.override.yml`; without the override there are no published ports.
+  They normally run from login on (`systemctl --user status lis-services`). If
+  compose fails with "requested access … `lis_lis-rustfs`" or a missing
+  rabbitmq image, the local override predates main's move of the dev-only
+  services into `docker-compose.override.yml.example`. Tell Daniel to re-copy
+  the example.
 - **typecheck errors that exist on main.** Check whether the erroring files
   differ from main: `git diff --quiet origin/main -- <file>`. During a merge,
   compare with `MERGE_HEAD`. Unchanged files mean the error is pre-existing.

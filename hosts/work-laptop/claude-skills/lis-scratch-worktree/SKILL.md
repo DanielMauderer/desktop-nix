@@ -14,13 +14,12 @@ the ticket worktree was switched to another branch under you. Never use
 For only **reading** a file at another revision, skip all of this:
 `git show <ref>:<path>`, or `git diff <a> <b> -- <path>`.
 
-Also use it in an MR's own worktree (`.claude/worktrees/<slug>-mr`). Seen
-2026-12-22: such a worktree had no `.envrc`, `.env`, `node_modules` or
-`justfile` (it is not made by `wt new`), and auto mode refused `npm ci` in it.
-Don't set it up. Build and verify in a scratch checkout of the MR's branch that
-takes `node_modules`, `.env` and the devShell from the ticket's stack worktree
-(the stack shares one lockfile), then bring the diff back with `git apply`. Tell
-Daniel the worktree has no setup.
+Not a fix for a worktree without setup. Every `.claude/worktrees/*` worktree,
+an MR's own `<slug>-mr` one included, is made by `wt new` (yaam's
+`add_worktree` and the WorktreeCreate hook) and has `.envrc`, `.env`,
+`node_modules`, `justfile` and the `settings.local.json` link. One that lacks
+them predates that setup (seen 2026-12-22). Stop and tell Daniel, rather than
+building a workaround. He recreates it (`git worktree remove`, then yaam `w`).
 
 ## Create
 

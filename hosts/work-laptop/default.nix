@@ -194,6 +194,9 @@ in
           # `c`: what I typed most into ended sessions, by name.
           prompts = {
             fix = "/fix-mr-comments";
+            # Pre-approves commit + push. To also pre-decide a comment, type the prompt
+            # instead: "/fix-mr-comments: F2 with the DB constraint, commit and push when green".
+            fixpush = "/fix-mr-comments for this MR only. Commit and push once the lis-checks review-fix budget is green, without asking me again.";
             ci = "/fix-pipeline";
             stack = "Go through every MR of the stack of {key}: fix or answer all review comments (fix-mr-comments), carry the fixes up the stack (lis-mr-stack) and push. Ask me about anything that needs a decision.";
             conflicts = "Resolve the conflicts in this worktree as the lis-resolve-merge-conflict skill says and finish the merge or rebase.";
@@ -241,6 +244,32 @@ in
           ];
         }
       ];
+    };
+
+    # LIS dev containers (`just up`'s set: postgres 9854, gateway postgres 9855,
+    # rabbitmq 4949, redis 6136, rustfs, pgAdmin), up from login so that agents
+    # in ticket worktrees never find them down. Always composed from the main
+    # checkout: only it has docker-compose.override.yml (host ports). Stopped
+    # cleanly at logout/shutdown — "Exited 292 years ago" was a killed
+    # container, and the gateway DB's lost checkpoint came from such a stop.
+    systemd.user.services.lis-services = {
+      Unit = {
+        Description = "LIS dev containers (docker compose of laboratory-information-system)";
+        Wants = [ "podman.socket" ];
+        After = [ "podman.socket" ];
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        WorkingDirectory = "%h/git/laboratory-information-system";
+        # podman compose shells out to podman-compose, which calls podman.
+        Environment = "PATH=/run/wrappers/bin:/run/current-system/sw/bin";
+        ExecStart = "/run/current-system/sw/bin/podman compose up -d postgres postgres-gateway rabbitmq redis lis-rustfs pgAdmin";
+        ExecStop = "/run/current-system/sw/bin/podman compose stop";
+        TimeoutStartSec = 600;
+        TimeoutStopSec = 120;
+      };
+      Install.WantedBy = [ "default.target" ];
     };
 
     # Personal GitLab-workflow Claude skills. fix-* work in any work repo;

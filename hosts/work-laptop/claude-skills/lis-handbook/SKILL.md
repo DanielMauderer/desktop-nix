@@ -29,15 +29,32 @@ If the fetch fails (offline), use the last fetched `origin/main` and say so.
 
 Pass every top-level `.md` from the listing to a single `git show`. Take the
 list from step 1, since new pages appear without README links. As of
-2026-12-07 that is:
+2026-12-22 that is (README says: `module.md` first):
 
 ```bash
-git -C /home/maudi/git/handbook show origin/main:README.md origin/main:general-rules.md origin/main:coding-guidelines.md origin/main:testing.md origin/main:merge-requests.md origin/main:adapter.md origin/main:command-naming-convention.md origin/main:routes.md origin/main:examples/README.md origin/main:examples/shared-feature/README.md origin/main:examples/general/README.md
+git -C /home/maudi/git/handbook show origin/main:README.md origin/main:module.md origin/main:router.md origin/main:consumer.md origin/main:service.md origin/main:repository.md origin/main:general-rules.md origin/main:testing.md origin/main:merge-requests.md origin/main:adapter.md origin/main:routes.md origin/main:command-naming-convention.md origin/main:examples/README.md origin/main:examples/general/README.md origin/main:examples/shared-feature/README.md
 ```
 
-That's about 950 lines. Read the output completely; don't truncate it with
+That's about 1,800 lines. Read the output completely; don't truncate it with
 `head`. (`.claude-review.md` in that repo is the review bot's instructions for
 handbook MRs, not a page. Skip it.)
+
+**Review fixes read less.** In fix-mr-comments, a fix on an open MR, or
+fix-pipeline, the whole handbook was already read when the MR was written.
+Read only `README.md`, `general-rules.md` and the pages of the layers the fix
+changes:
+
+| The fix changes | Pages |
+| --- | --- |
+| A router or DTO | `router.md` |
+| A consumer | `consumer.md` |
+| A service | `service.md` |
+| An entity, repository or migration | `repository.md` |
+| A spec | `testing.md` |
+
+Pass them to one `git show`. Skip step 3 unless the comment points at a
+pattern from the examples. Daniel decided this on 2026-12-22; the repo rule's
+"whole handbook" stays in force for new work (/ticket).
 
 ## 3. Read the example that matches the work
 
