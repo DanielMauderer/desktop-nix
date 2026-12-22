@@ -35,10 +35,12 @@ from there, rather than piping the whole run into the context.
 ## Known noise (not your failure)
 
 - **typos on untouched files.** Compare against your own files only:
-  `direnv exec . typos <changed files>`. Get the list from
+  `direnv exec . typos --force-exclude <changed files>`. Get the list from
   `git diff --name-only origin/main...HEAD` plus `git status --short`. If
   those pass, the rest is pre-existing. Say so, don't fix unrelated files. There is
-  no `npx typos`.
+  no `npx typos`. Without `--force-exclude`, typos ignores the excludes of
+  `_typos.toml` for paths named on the command line, and flags the generated
+  `.snapshot-lis.json` and German texts under `frontend/`.
 - **`ECONNREFUSED 127.0.0.1:9855` at vitest teardown**, with a global-setup
   warning: the device-gateway Postgres is down. LIS specs still run. Report it,
   don't fix infrastructure.

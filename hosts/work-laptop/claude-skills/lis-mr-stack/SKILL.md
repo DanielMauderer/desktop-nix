@@ -45,7 +45,11 @@ For each MR's state (merged? conflicts?) see `lis-mr-status`.
    `git rebase --autosquash origin/main` (non-interactive; the guard accepts it).
 3. Bring the whole stack onto the newest main: `git fetch origin`, then
    `git-spice stack restack --no-prompt`. Unpushed branches may be rebased
-   freely.
+   freely. git-spice's trunk is the **local** `main`, which nobody pulls from a
+   ticket worktree: if `git rev-parse main origin/main` differ, the restack
+   lands on the stale one. Then run `git rebase origin/main <bottom branch>`
+   and `git-spice upstack restack --no-prompt` from the bottom branch; submit
+   accepts the result.
 4. Verify each part on its own (`lis-checks`): every branch must build and pass
    its specs, not only the top.
 
