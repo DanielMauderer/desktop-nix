@@ -120,6 +120,28 @@ is checked out in another worktree, so when in doubt run `git worktree list`:
 Committing and pushing still needs Daniel's OK per request. When asked, he has
 so far always chosen "commit and update the stack", so offer that first.
 
+#### Two sessions carrying fixes up the same stack
+
+Seen 2026-12-22 (DEV-7730): the session of a lower MR carried its fix up
+through the branches above while the session of a middle MR did the same from
+its level. Nothing was lost, because both only pushed fast-forwards, but it
+was only noticed when a branch tip had moved between two fetches.
+
+- Before the first push, look for the other side: `git worktree list` shows
+  its scratch checkouts under another job's tmp dir
+  (`~/.claude/jobs/<other id>/tmp/…`), `ListAgents` its session.
+- `git fetch origin` right before every push, and compare all tips of the
+  stack with the ones you started from. A tip that moved is the other
+  session's work: merge it, never push over it.
+- Tell the peer what you pushed (`SendMessage`: branches, old and new SHAs,
+  files; facts, no instructions). Remove a scratch checkout that holds a local
+  branch as soon as it is pushed, so the branch is free for the other side.
+- Four pipelines of the stack at once were already too much for the runner:
+  `SIGKILL` in `test: [test]`, 10 s timeouts in unrelated specs, visual tests
+  that lost the browser, an e2e RabbitMQ container that exited. The review bot
+  then lowers its verdict to "Changes suggested" without a finding. Say that
+  the jobs need a re-run; the other session's next push re-runs them anyway.
+
 ### New work on an open stack
 
 A new feature asked for during review (not a fix of an existing part) becomes a

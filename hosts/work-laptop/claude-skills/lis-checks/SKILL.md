@@ -128,3 +128,19 @@ For a bug fix, show the test fails without the fix. Revert only the fix in the
 working tree (`git diff -- <source file>` and reverse it with the Edit tool),
 run the spec, see it fail for the right reason, then restore the fix and run it
 green. Mention the red run in the report or MR.
+
+A test that pins one property of new code (the column a query orders by, a key
+of a join or of a window's partition) needs its red run against the **new**
+code with only that property changed. A run against the previous
+implementation shows that the two differ somewhere, not that the test holds the
+property. Seen 2026-12-23 (DEV-5866): a case that "fails with the old query"
+still passed when the new query was ordered by the wrong column; an independent
+reviewer found it. Put the temporary change back with the Edit tool and confirm
+with `git diff --quiet -- <source file>`.
+
+A seeder service that needs nothing but the EntityManager (`QcSeederService`
+in `development-scripts/db-debug-seeder/`) can be exercised without
+`npm run seed`: a throwaway spec under `server/` builds it by hand
+(`new QcSeederService(em.fork())`) and runs it against the isolated test
+database. Delete the spec before committing. This does not hold for the rest of
+`seed.ts`, which publishes events.
