@@ -54,6 +54,10 @@ jobs:
           # uses its own `token:` input to push (it recommends this).
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@v14
+        with:
+          # Becomes nix's `access-tokens`, so the private yaam input can be
+          # fetched (read-only PAT; see flake.nix).
+          github-token: ${{ secrets.YAAM_TOKEN }}
       - name: Update flake.lock
         run: nix flake update
       - name: Open auto-merging PR

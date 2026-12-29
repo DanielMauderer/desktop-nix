@@ -1285,18 +1285,18 @@
         "nixpkgs": "nixpkgs_6"
       },
       "locked": {
-        "lastModified": 1797849757,
-        "narHash": "sha256-cdd8c1LWuoZkyq7V4GAH9+LggzhHN0L0Fp/USY8DTgY=",
-        "ref": "main",
-        "rev": "6aa81e79dd2ff0845be144ac034a3aa1b3d3a0cf",
-        "revCount": 75,
-        "type": "git",
-        "url": "file:///home/maudi/git/yaam"
+        "lastModified": 1797941004,
+        "narHash": "sha256-rAr7/awdxULyI7nKlqV6OIqqEzemEhh8jpUlujGIYBI=",
+        "owner": "DanielMauderer",
+        "repo": "yaam",
+        "rev": "e0afffb48933891fa8588b7f1de7b44b69c36e84",
+        "type": "github"
       },
       "original": {
+        "owner": "DanielMauderer",
         "ref": "main",
-        "type": "git",
-        "url": "file:///home/maudi/git/yaam"
+        "repo": "yaam",
+        "type": "github"
       }
     },
     "zen-browser": {

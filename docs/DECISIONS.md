@@ -361,3 +361,7 @@ matters lives here; the rest is in the Nix code and `git log`.
   by default, the work address on work-laptop) feeds git and jj; every commit
   is SSH-signed with the host's `~/.ssh/id_ed25519`. `.mailmap` folds older
   identities into one.
+- **Private flake inputs come in via `github:` plus a read-only token.** yaam is
+  private, so CI uses the `YAAM_TOKEN` secret (never in the Cachix-pushing job)
+  and work-laptop's root reads the same token from sops via `nix.extraOptions`
+  `!include`. A `git+file://` clone only works on one machine.

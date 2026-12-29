@@ -61,6 +61,11 @@ store). The `test-secrets` nixosTest proves this end-to-end in `nix flake check`
   + Pull requests: read/write) so bot PRs trigger CI; enable auto-merge; protect
   `main` requiring `nix flake check` + the per-host build checks; seed `release`
   (`git push origin main:release`).
+- **`YAAM_TOKEN` repo secret:** fine-grained PAT, Contents: read on the private
+  yaam repo only. CI and `update-lock.yml` pass it as nix `access-tokens` to
+  fetch that flake input. The jobs that only pull from Cachix get it, and
+  `warm-cache`, which pushes, does not. work-laptop keeps the same token in sops
+  (`secrets/work-laptop/nix.yaml`).
 - **First-login password:** every host ships a hashed throwaway password and
   force-expires it once at first activation (guarded by
   `/var/lib/nixos/.maudi-initial-pw-expired`), so `maudi` must set a real one.

@@ -37,8 +37,16 @@ in
   #   (key, address, peer, MTU, keepalive) from the old NetworkManager `wg0`.
   # - secrets/work-laptop/user.yaml `ssh-id-ed25519` (passphrase-protected) and
   #   `npmrc` (the whole ~/.npmrc, registry tokens included).
+  # - secrets/work-laptop/nix.yaml  `nix-access-tokens`: the nix.conf line
+  #   `access-tokens = github.com=<PAT>` (fine-grained, yaam Contents: read) so
+  #   root (autoUpgrade, update-local) can fetch the private yaam input.
   sops = lib.mkIf enrolled {
     secrets = {
+      nix-access-tokens = {
+        sopsFile = ../../secrets/work-laptop/nix.yaml;
+        # Readable by the user too, so unprivileged `nix flake update` works.
+        owner = "maudi";
+      };
       vpn-wg-conf.sopsFile = ../../secrets/work-laptop/vpn.yaml;
       ssh-id-ed25519 = {
         sopsFile = ../../secrets/work-laptop/user.yaml;
@@ -52,6 +60,8 @@ in
       };
     };
   };
+  # `!include`: a missing file (before the first activation) is not an error.
+  nix.extraOptions = lib.mkIf enrolled "!include ${config.sops.secrets.nix-access-tokens.path}";
   # Full IPv4 tunnel, on demand: `systemctl start wg-quick-wg1`. wg0 stays
   # reserved for the home-server client.
   networking.wg-quick.interfaces.wg1 = lib.mkIf enrolled {

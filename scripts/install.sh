@@ -116,6 +116,11 @@ export NIX_CONFIG='experimental-features = nix-command flakes
 http2 = false
 http-connections = 5
 connect-timeout = 10'
+# Private flake inputs (yaam on work-laptop): `GITHUB_TOKEN=<PAT> sudo -E …`.
+if [ -n "${GITHUB_TOKEN:-}" ]; then
+  NIX_CONFIG="$NIX_CONFIG
+access-tokens = github.com=$GITHUB_TOKEN"
+fi
 
 # --- show the target disk and confirm (this is the destructive bit) ---------
 # disko reads the device from disk.nix; surface it so a wrong device is caught

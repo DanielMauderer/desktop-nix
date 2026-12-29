@@ -120,6 +120,7 @@ jobs:
             download-attempts = 5
             fallback = true
             max-jobs = auto
+            access-tokens = github.com=${{ secrets.YAAM_TOKEN }}
       - uses: cachix/cachix-action@v17
         with:
           name: desktop-nix
@@ -172,6 +173,7 @@ jobs:
             download-attempts = 5
             fallback = true
             max-jobs = auto
+            access-tokens = github.com=${{ secrets.YAAM_TOKEN }}
       # Pull-only: warm-cache is the one job that pushes. The Actions cache
       # (cache-nix-action) was dropped: its per-key /nix tarballs, gc-trimmed to
       # fit the 10 GB quota, never retained the Hyprland/Noctalia builds.
@@ -222,10 +224,13 @@ jobs:
             download-attempts = 5
             fallback = true
             max-jobs = auto
+            access-tokens = github.com=${{ secrets.YAAM_TOKEN }}
       # Pull-only: warm-cache is the one job that pushes.
       - uses: cachix/cachix-action@v17
         with:
           name: desktop-nix
           skipPush: true
+      # This repo's Actions logs are public: work-laptop builds the private yaam,
+      # whose compiler output (warnings quote source lines) must not land there.
       - name: Build toplevel
-        run: .github/retry nix build .#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel -L
+        run: .github/retry nix build .#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel ${{ matrix.host == 'work-laptop' && '--option log-lines 0' || '-L' }}

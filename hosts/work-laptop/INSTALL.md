@@ -33,8 +33,13 @@ Boot the **NixOS minimal ISO**, get networking up (`ping -c1 cache.nixos.org`):
 
 ```sh
 nix-shell -p git --run 'git clone https://github.com/DanielMauderer/desktop-nix /tmp/cfg'
-sudo /tmp/cfg/scripts/install.sh work-laptop
+GITHUB_TOKEN='github_pat_…' sudo -E /tmp/cfg/scripts/install.sh work-laptop
 ```
+
+The token is the read-only yaam PAT (stored in `secrets/work-laptop/nix.yaml`).
+yaam is a private flake input, so nix can't fetch it without the token. After
+§3 the host reads the token from sops, so later rebuilds don't need it. Until
+then, add `--option access-tokens github.com=<PAT>` to `nixos-rebuild`.
 
 `install.sh` confirms the target disk, runs disko (**LUKS passphrase prompt**),
 wires in `hardware-configuration.nix`, runs `nixos-install`, and prompts for
@@ -50,14 +55,15 @@ cat /etc/ssh/ssh_host_ed25519_key.pub | nix run nixpkgs#ssh-to-age
 
 ## 3. Enable the secrets (work VPN, SSH key, `.npmrc`)
 
-`secrets/work-laptop/*.yaml` hold the VPN config, SSH key and `.npmrc`. Once the
-host key is in `.sops.yaml`:
+`secrets/work-laptop/*.yaml` hold the VPN config, SSH key, `.npmrc` and the yaam fetch
+token. Once the host key is in `.sops.yaml`:
 
 ```sh
 cd ~/desktop-nix
 export SOPS_AGE_KEY='AGE-SECRET-KEY-…'   # master key, from the password manager
 sops updatekeys secrets/work-laptop/vpn.yaml
 sops updatekeys secrets/work-laptop/user.yaml
+sops updatekeys secrets/work-laptop/nix.yaml
 ```
 
 Set `enrolled = true;` at the top of `hosts/work-laptop/default.nix`, then:

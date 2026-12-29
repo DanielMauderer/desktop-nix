@@ -101,11 +101,11 @@
     # `nix flake update merle`). No nixpkgs follows, so it only rebuilds when
     # main moves, not on every nixpkgs bump.
     merle.url = "github:DanielMauderer/merle/main";
-    # yaam agent/MR dashboard (hosts/work-laptop). The repo is private, so it is
-    # read from the local clone: committed `main` only, not the working tree.
-    # Only work-laptop can evaluate this; CI cannot fetch it.
+    # yaam agent/MR dashboard (hosts/work-laptop). The repo is private: fetching
+    # it needs a read-only GitHub token (`access-tokens`), which CI gets from the
+    # YAAM_TOKEN secret and work-laptop from sops (secrets/work-laptop/nix.yaml).
     # Bump with `nix flake update yaam`.
-    yaam.url = "git+file:///home/maudi/git/yaam?ref=main";
+    yaam.url = "github:DanielMauderer/yaam/main";
   };
 
   outputs =
