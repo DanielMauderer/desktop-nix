@@ -35,6 +35,9 @@ jobs:
       # are additionally wrapped in .github/retry.
       - uses: nixbuild/nix-quick-install-action@v30
         with:
+          # The action appends its own `access-tokens` (default: GITHUB_TOKEN,
+          # this repo only), overriding nix_conf; the private yaam needs the PAT.
+          github_access_token: ${{ secrets.YAAM_TOKEN }}
           nix_conf: |
             experimental-features = nix-command flakes
             connect-timeout = 15
@@ -68,6 +71,9 @@ jobs:
           persist-credentials: false
       - uses: nixbuild/nix-quick-install-action@v30
         with:
+          # The action appends its own `access-tokens` (default: GITHUB_TOKEN,
+          # this repo only), overriding nix_conf; the private yaam needs the PAT.
+          github_access_token: ${{ secrets.YAAM_TOKEN }}
           nix_conf: |
             experimental-features = nix-command flakes
             connect-timeout = 15
@@ -113,6 +119,9 @@ jobs:
           persist-credentials: false
       - uses: nixbuild/nix-quick-install-action@v30
         with:
+          # The action appends its own `access-tokens` (default: GITHUB_TOKEN,
+          # this repo only), overriding nix_conf; the private yaam needs the PAT.
+          github_access_token: ${{ secrets.YAAM_TOKEN }}
           nix_conf: |
             experimental-features = nix-command flakes
             connect-timeout = 15
@@ -120,7 +129,6 @@ jobs:
             download-attempts = 5
             fallback = true
             max-jobs = auto
-            access-tokens = github.com=${{ secrets.YAAM_TOKEN }}
       - uses: cachix/cachix-action@v17
         with:
           name: desktop-nix
@@ -165,6 +173,9 @@ jobs:
       # nixos-test so the VM tests run.
       - uses: nixbuild/nix-quick-install-action@v30
         with:
+          # The action appends its own `access-tokens` (default: GITHUB_TOKEN,
+          # this repo only), overriding nix_conf; the private yaam needs the PAT.
+          github_access_token: ${{ secrets.YAAM_TOKEN }}
           nix_conf: |
             experimental-features = nix-command flakes
             extra-system-features = nixos-test
@@ -173,7 +184,6 @@ jobs:
             download-attempts = 5
             fallback = true
             max-jobs = auto
-            access-tokens = github.com=${{ secrets.YAAM_TOKEN }}
       # Pull-only: warm-cache is the one job that pushes. The Actions cache
       # (cache-nix-action) was dropped: its per-key /nix tarballs, gc-trimmed to
       # fit the 10 GB quota, never retained the Hyprland/Noctalia builds.
@@ -217,6 +227,9 @@ jobs:
             docker image prune --all --force' >/dev/null 2>&1 &
       - uses: nixbuild/nix-quick-install-action@v30
         with:
+          # The action appends its own `access-tokens` (default: GITHUB_TOKEN,
+          # this repo only), overriding nix_conf; the private yaam needs the PAT.
+          github_access_token: ${{ secrets.YAAM_TOKEN }}
           nix_conf: |
             experimental-features = nix-command flakes
             connect-timeout = 15
@@ -224,7 +237,6 @@ jobs:
             download-attempts = 5
             fallback = true
             max-jobs = auto
-            access-tokens = github.com=${{ secrets.YAAM_TOKEN }}
       # Pull-only: warm-cache is the one job that pushes.
       - uses: cachix/cachix-action@v17
         with:
